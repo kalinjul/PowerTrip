@@ -201,6 +201,7 @@ fun PhoneApp(librariesRes: Int) {
             onStartNavigation = tripViewModel::start,
             floatingControlsHeight = floatingControlsHeight,
             onEditStart = searchViewModel::onStartSearchOpened,
+            suspended = searchUi.expanded,
             viewModel = tripViewModel,
         ) { peek ->
             ChargeNowSheetScaffold(
