@@ -85,14 +85,28 @@ class NavigationSessionViewModel(
     val sessionState: StateFlow<NavigationSessionState> = session.asStateFlow()
 
     private var routing: Job? = null
+    private var waypoints: List<LatLon> = emptyList()
 
     init {
         core.spokenInstructionObserver = speech
         speech.start()
     }
 
-    /** Routes from where the driver is through [waypoints] and navigates that; a new call replaces the route. */
+    /**
+     * Routes from where the driver is through [waypoints] and navigates that.
+     * Other waypoints replace the route under way; the same ones again change nothing.
+     */
     fun navigate(waypoints: List<LatLon>) {
+        val settled = session.value == NavigationSessionState.Navigating || session.value == NavigationSessionState.FindingRoute
+        if (waypoints == this.waypoints && settled) return
+        this.waypoints = waypoints
+        route()
+    }
+
+    /** Another try after [NavigationSessionState.NoRoute] or [NavigationSessionState.NoPosition]. */
+    fun retry() = route()
+
+    private fun route() {
         routing?.cancel()
         routing = viewModelScope.launch {
             val wasNavigating = session.value == NavigationSessionState.Navigating

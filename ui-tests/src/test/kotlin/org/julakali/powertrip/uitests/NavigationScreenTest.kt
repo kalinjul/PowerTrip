@@ -71,6 +71,17 @@ class NavigationScreenTest {
     }
 
     @Test
+    fun `the system's back on the stops returns to the map too`() {
+        screen()
+        stopsHandle().performClick()
+        compose.onNodeWithText("the stops").assertIsDisplayed()
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
+        stopsHandle().assertIsDisplayed()
+        compose.onNodeWithText("the stops").assertIsNotDisplayed()
+    }
+
+    @Test
     fun `while the route is on its way the map says so`() {
         screen(NavigationSessionState.FindingRoute)
         compose.onNodeWithText(compose.string(Res.string.nav_finding_route)).assertIsDisplayed()

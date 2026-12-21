@@ -156,10 +156,7 @@ fun PhoneNavDisplay(
                 NavigationRoute(
                     onOpenStop = onOpenStop,
                     onSendToMaps = onSendToMaps,
-                    onEnded = {
-                        navigator.back()
-                        onTripEnded()
-                    },
+                    onEnded = onTripEnded,
                     onOpenGarage = { navigator.open(Garage) },
                     onClose = navigator::back,
                 )

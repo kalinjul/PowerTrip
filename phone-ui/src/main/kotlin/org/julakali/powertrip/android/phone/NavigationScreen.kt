@@ -1,5 +1,6 @@
 package org.julakali.powertrip.android.phone
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -53,7 +54,7 @@ import org.koin.androidx.compose.koinViewModel
 
 /**
  * Turn-by-turn along the committed trip, with the trip's stops one swipe to
- * the side. Leaves via [onEnded] once the trip is gone.
+ * the side. Leaves via [onClose], also once the trip is gone.
  */
 @Composable
 fun NavigationRoute(
@@ -71,15 +72,16 @@ fun NavigationRoute(
     val target = uiState.target
 
     // A re-plan changes the waypoints, and the session takes the new route over.
+    // Without a trip, ended here or in the car, there is nothing left to navigate.
     LaunchedEffect(target?.waypoints) {
-        target?.let { session.navigate(it.waypoints) }
+        if (target == null) onClose() else session.navigate(target.waypoints)
     }
     KeepScreenOnDisposableEffect()
 
     NavigationScreen(
         target = target,
         sessionState = sessionState,
-        onRetry = { target?.let { session.navigate(it.waypoints) } },
+        onRetry = session::retry,
         map = {
             DynamicallyOrientingNavigationView(
                 modifier = Modifier.fillMaxSize(),
@@ -92,6 +94,7 @@ fun NavigationRoute(
             ActiveRouteRoute(
                 onOpenStop = onOpenStop,
                 onSendToMaps = onSendToMaps,
+                // The missing target above leaves the page.
                 onEnded = onEnded,
                 onOpenGarage = onOpenGarage,
                 modifier = stopsModifier,
@@ -113,6 +116,10 @@ fun NavigationScreen(
     pagerState: PagerState = rememberPagerState(initialPage = MAP_PAGE) { PAGE_COUNT },
 ) {
     val scope = rememberCoroutineScope()
+    // Back on the stops returns to the map before it leaves navigation.
+    BackHandler(enabled = pagerState.currentPage == STOPS_PAGE) {
+        scope.launch { pagerState.animateScrollToPage(MAP_PAGE) }
+    }
     HorizontalPager(state = pagerState, modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) { page ->
         when (page) {
             STOPS_PAGE -> Scaffold(
