@@ -101,7 +101,6 @@ Actions*), except the one variable noted as such.
 | `ANDROID_KEY_ALIAS` | release | alias of the key inside the keystore |
 | `ANDROID_KEY_PASSWORD` | release | password of that key |
 | `PLAY_SERVICE_ACCOUNT_JSON` | release | the service account JSON, whole file |
-| `GOOGLE_MAPS_API_KEY` | release | Maps SDK key, goes into the manifest |
 | `CHARGEAHEAD_TOKEN` | release | API token, from `/root/chargeahead/api-token.txt` on the host |
 
 One **variable** (same page, *Variables* tab) rather than a secret, because a

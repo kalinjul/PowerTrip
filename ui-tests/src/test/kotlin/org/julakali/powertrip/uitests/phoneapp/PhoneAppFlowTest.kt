@@ -5,6 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.ComponentDialog
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.CompositionLocalProvider
+import org.julakali.powertrip.android.phone.LocalMapRendering
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.onFirst
@@ -611,7 +612,7 @@ class PhoneAppFlowTest {
         compose.activityRule.scenario.recreate()
         compose.activityRule.scenario.onActivity { activity ->
             activity.setContent {
-                CompositionLocalProvider(LocalNow provides { Fixtures.now }) {
+                CompositionLocalProvider(LocalNow provides { Fixtures.now }, LocalMapRendering provides false) {
                     PowerTripTheme { PhoneApp(librariesRes = 0) }
                 }
             }

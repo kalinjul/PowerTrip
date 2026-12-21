@@ -74,8 +74,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.google.android.gms.maps.CameraUpdateFactory
-import com.google.android.gms.maps.model.CameraPosition
 import kotlinx.coroutines.launch
 import org.julakali.powertrip.android.phone.R
 import org.julakali.powertrip.shared.domain.LatLon
@@ -241,18 +239,16 @@ fun HomeScreen(
     val scope = rememberCoroutineScope()
 
     Box(modifier = modifier) {
-        if (LocalInspectionMode.current) {
-            // Previews have no Maps SDK; a plain backdrop keeps them the same with or without a key.
+        if (LocalInspectionMode.current || !LocalMapRendering.current) {
             Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainer))
-        } else if (hasGoogleMapsKey) {
-            HomeGoogleMap(
+        } else {
+            HomeMap(
                 position = uiState.position,
                 // The route replaces the browsing markers.
                 chargers = if (homeMode == HomeMode.TRIP || homeMode == HomeMode.ACTIVE_ROUTE) emptyList() else uiState.chargers,
                 route = route,
                 bottomInset = mapBottomInset,
-                hasLocationPermission = hasPermission == true,
-                cameraPositionState = camera,
+                camera = camera,
                 onViewportChanged = onViewportChanged,
                 onChargerTapped = onChargerTapped,
                 onStopTapped = onStopTapped,
@@ -261,8 +257,6 @@ fun HomeScreen(
                 onCandidateOpened = onCandidateOpened,
                 modifier = Modifier.fillMaxSize(),
             )
-        } else {
-            MissingMapsKeyNotice(Modifier.fillMaxSize())
         }
 
         // A mode that is on tints the screen's edges, so it can't stay on unnoticed.
@@ -313,16 +307,9 @@ fun HomeScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier.width(ROUND_BUTTON_SIZE),
                     ) {
-                        val bearing = camera.position.bearing
-                        if (bearing != 0f) {
-                            CompassButton(bearing = { camera.position.bearing }) {
-                                scope.launch {
-                                    camera.animate(
-                                        CameraUpdateFactory.newCameraPosition(
-                                            CameraPosition.Builder(camera.position).bearing(0f).tilt(0f).build(),
-                                        ),
-                                    )
-                                }
+                        if (camera.bearing != 0.0) {
+                            CompassButton(bearing = { camera.bearing.toFloat() }) {
+                                scope.launch { camera.faceNorth() }
                             }
                         }
                         // A charger source is being asked over the network.
@@ -355,7 +342,7 @@ fun HomeScreen(
                     onQueryChange = onQueryChange,
                     onPick = onPick,
                     onClearTrip = onClearTrip,
-                    onFlyTo = { target -> scope.launch { camera.animate(CameraUpdateFactory.newLatLngZoom(target.toLatLng(), HOME_ZOOM)) } },
+                    onFlyTo = { target -> scope.launch { camera.flyTo(target, HOME_ZOOM) } },
                     modifier = Modifier.weight(1f),
                 )
                 SideButton(visible = !searching, edge = ScreenEdge.END, modifier = Modifier.height(SEARCH_BAR_HEIGHT)) {
@@ -365,7 +352,7 @@ fun HomeScreen(
                         if (target == null) {
                             onLocate()
                         } else {
-                            scope.launch { camera.animate(CameraUpdateFactory.newLatLngZoom(target.toLatLng(), LOCATE_ZOOM)) }
+                            scope.launch { camera.flyTo(target, LOCATE_ZOOM) }
                         }
                     }) {
                         if (uiState.searchingLocation) {
@@ -446,7 +433,7 @@ fun HomeScreen(
             ) {
                 if (uiState.belowMinZoom && homeMode == HomeMode.BROWSING) {
                     // Tapping the hint lands on full markers, not on the dot tier.
-                    ZoomHintChip { scope.launch { camera.animate(CameraUpdateFactory.zoomTo(PILL_ZOOM)) } }
+                    ZoomHintChip { scope.launch { camera.zoomTo(PILL_ZOOM) } }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     HomePill(

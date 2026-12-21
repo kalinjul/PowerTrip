@@ -144,7 +144,6 @@
     <string name="home_no_position">No location — check location and permission</string>
     <string name="map_my_location">Center on my location</string>
     <string name="map_compass">Point map north</string>
-    <string name="map_missing_key">No map: no Google Maps key is configured.</string>
     <string name="map_loading_sites">Loading charging stations</string>
     <string name="map_out_of_order">Out of order</string>
     <string name="map_zoom_hint">Zoom in to see chargers</string>

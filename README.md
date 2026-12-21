@@ -54,7 +54,6 @@ and access to the PowerTrip backend.
    sdk.dir=/path/to/Android/Sdk
    chargeAheadBaseUrl=https://YOUR_HOST
    chargeAheadToken=YOUR_TOKEN
-   googleMapsApiKey=YOUR_MAPS_KEY
    ```
 
 2. Add the Maven access for the backend's contract module to

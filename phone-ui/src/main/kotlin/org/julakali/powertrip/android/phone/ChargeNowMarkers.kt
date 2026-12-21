@@ -16,7 +16,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -25,22 +24,31 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import com.google.android.gms.maps.CameraUpdateFactory
-import com.google.android.gms.maps.model.CameraPosition
-import com.google.android.gms.maps.model.LatLngBounds
-import com.google.maps.android.compose.CameraMoveStartedReason
-import com.google.maps.android.compose.CameraPositionState
-import com.google.maps.android.compose.GoogleMapComposable
-import com.google.maps.android.compose.MarkerComposable
-import com.google.maps.android.compose.rememberUpdatedMarkerState
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.ui.unit.toSize
+import kotlinx.serialization.json.put
 import org.jetbrains.compose.resources.stringResource
+import org.maplibre.compose.camera.CameraMoveReason
+import org.maplibre.compose.camera.CameraPosition
+import org.maplibre.compose.camera.CameraState
+import org.maplibre.compose.expressions.dsl.const
+import org.maplibre.compose.expressions.dsl.image
+import org.maplibre.compose.expressions.value.SymbolAnchor
+import org.maplibre.compose.layers.SymbolLayer
+import org.maplibre.compose.sources.GeoJsonData
+import org.maplibre.compose.sources.rememberGeoJsonSource
+import org.maplibre.compose.util.ClickResult
+import org.maplibre.compose.util.MaplibreComposable
+import org.maplibre.spatialk.geojson.FeatureCollection
+import org.maplibre.spatialk.geojson.Point
+import org.maplibre.spatialk.geojson.Position
 import org.julakali.powertrip.android.phone.components.RankBadge
 import org.julakali.powertrip.shared.domain.ChargeNowCandidate
 import org.julakali.powertrip.shared.domain.LatLon
@@ -51,53 +59,75 @@ import kotlin.math.roundToInt
 
 /** The top candidates as numbered discs, the selected one as a callout with its distance and power. */
 @Composable
-@GoogleMapComposable
+@MaplibreComposable
 fun ChargeNowMarkers(
     chargeNow: ChargeNowSheetUiState.Open,
+    images: MarkerImages,
     onCandidateTapped: (ChargeNowCandidate) -> Unit,
     onCandidateOpened: (ChargeNowCandidate) -> Unit,
 ) {
     val result = chargeNow.result ?: return
     val selected = chargeNow.selected
-    result.candidates.forEachIndexed { index, candidate ->
-        if (candidate.site.id == selected?.site?.id) return@forEachIndexed
-        key(candidate.site.id) {
-            val color = operatorColor(candidate.site)
-            MarkerComposable(
-                keys = arrayOf<Any>(candidate.site.id, index, color.value),
-                state = rememberUpdatedMarkerState(position = candidate.site.position.toLatLng()),
-                title = candidate.site.name,
-                anchor = Offset(0.5f, 0.5f),
-                zIndex = CANDIDATE_Z,
-                onClick = { onCandidateTapped(candidate); true },
-            ) {
-                ChargeBadge(color = color) {
-                    Text(text = "${index + 1}", color = Color.White, style = MaterialTheme.typography.labelLarge)
-                }
-            }
-        }
+    val discs = result.candidates.mapIndexedNotNull { index, candidate ->
+        if (candidate.site.id == selected?.site?.id) null else candidate to DiscKey(index + 1, operatorColor(candidate.site))
     }
+    val discSource = rememberGeoJsonSource(
+        GeoJsonData.Features(
+            FeatureCollection(
+                discs.map { (candidate, key) ->
+                    pointFeature(candidate.site.position) {
+                        put(SITE, candidate.site.id)
+                        put(ICON, key.toString())
+                    }
+                },
+            ),
+        ),
+    )
+    SymbolLayer(
+        id = "charge-now-discs",
+        source = discSource,
+        iconImage = images.byProperty(ICON, discs.map { it.second }.toSet()) {
+            ChargeBadge(color = it.color) {
+                Text(text = "${it.rank}", color = Color.White, style = MaterialTheme.typography.labelLarge)
+            }
+        },
+        iconAllowOverlap = const(true),
+        onClick = { features ->
+            val id = features.firstNotNullOfOrNull { it.string(SITE) }
+            discs.firstOrNull { it.first.site.id == id }?.first?.let(onCandidateTapped)
+            ClickResult.Consume
+        },
+    )
+
     val rank = chargeNow.selectedRank
     if (selected != null && rank != null) {
-        val color = operatorColor(selected.site)
-        val title = selected.site.operator ?: selected.site.name
-        val meta = stringResource(Res.string.cn_distance_power, selected.distanceKm.oneDecimal(), selected.maxPowerKw.roundToInt())
-        val surface = MaterialTheme.colorScheme.surface
-        key(selected.site.id) {
-            MarkerComposable(
-                keys = arrayOf<Any>(selected.site.id, rank, title, meta, color.value, surface.value),
-                state = rememberUpdatedMarkerState(position = selected.site.position.toLatLng()),
-                title = selected.site.name,
-                // The tail's tip sits on the site.
-                anchor = Offset(0.5f, 1f),
-                zIndex = SELECTED_Z,
-                onClick = { onCandidateOpened(selected); true },
-            ) {
-                ChargeNowCallout(rank = rank, color = color, title = title, meta = meta)
-            }
-        }
+        val callout = CalloutKey(
+            rank = rank,
+            color = operatorColor(selected.site),
+            title = selected.site.operator ?: selected.site.name,
+            meta = stringResource(Res.string.cn_distance_power, selected.distanceKm.oneDecimal(), selected.maxPowerKw.roundToInt()),
+            surface = MaterialTheme.colorScheme.surface,
+        )
+        val calloutSource = rememberGeoJsonSource(GeoJsonData.Features(Point(selected.site.position.toPosition())))
+        SymbolLayer(
+            id = "charge-now-callout",
+            source = calloutSource,
+            iconImage = image(images.of(callout) { ChargeNowCallout(callout.rank, callout.color, callout.title, callout.meta) }),
+            // The tail's tip sits on the site.
+            iconAnchor = const(SymbolAnchor.Bottom),
+            iconAllowOverlap = const(true),
+            onClick = {
+                onCandidateOpened(selected)
+                ClickResult.Consume
+            },
+        )
     }
 }
+
+private data class DiscKey(val rank: Int, val color: Color)
+
+/** [surface] is part of the key so a theme switch redraws the callout. */
+private data class CalloutKey(val rank: Int, val color: Color, val title: String, val meta: String, val surface: Color)
 
 @Composable
 fun ChargeNowCallout(rank: Int, color: Color, title: String, meta: String, modifier: Modifier = Modifier) {
@@ -138,13 +168,13 @@ fun ChargeNowCamera(
     position: LatLon?,
     route: RouteOverlay?,
     mapLoaded: Boolean,
-    camera: CameraPositionState,
+    camera: CameraState,
     mapSize: () -> IntSize,
     coveredTop: Dp,
     coveredBottom: Dp,
 ) {
     val open = chargeNow != null
-    var cameraBefore by rememberSaveable { mutableStateOf<CameraPosition?>(null) }
+    var cameraBefore by rememberSaveable(stateSaver = CameraPositionSaver) { mutableStateOf<CameraPosition?>(null) }
     var routeBefore by remember { mutableStateOf(route) }
     val currentRoute by rememberUpdatedState(route)
     // Once the driver moves the map, the camera is theirs until the sheet closes.
@@ -159,39 +189,42 @@ fun ChargeNowCamera(
         } else {
             val back = cameraBefore ?: return@LaunchedEffect
             cameraBefore = null
-            if (currentRoute == routeBefore) camera.animate(CameraUpdateFactory.newCameraPosition(back))
+            if (currentRoute == routeBefore) camera.animateTo(back)
         }
     }
     LaunchedEffect(camera) {
-        snapshotFlow { camera.isMoving && camera.cameraMoveStartedReason == CameraMoveStartedReason.GESTURE }
+        snapshotFlow { camera.isCameraMoving && camera.moveReason == CameraMoveReason.GESTURE }
             .collect { if (it) driverMoved = true }
     }
 
     val candidates = chargeNow?.result?.candidates.orEmpty()
     LaunchedEffect(mapLoaded, candidates.map { it.site.id }) {
         if (!mapLoaded || candidates.isEmpty() || driverMoved) return@LaunchedEffect
-        val bounds = LatLngBounds.builder().apply {
-            candidates.forEach { include(it.site.position.toLatLng()) }
-            position?.let { include(it.toLatLng()) }
-        }.build()
-        camera.animate(CameraUpdateFactory.newLatLngBounds(bounds, FIT_PADDING_PX))
+        val points = candidates.map { it.site.position } + listOfNotNull(position)
+        camera.animateTo(points.toBounds(), padding = PaddingValues(top = coveredTop, bottom = coveredBottom) + FIT_PADDING)
     }
 
     // Only the driver's pick: the nearest one, selected on its own, is part of the fit.
     val picked = chargeNow?.selected?.takeIf { it.site.id == chargeNow.selectedSiteId }?.site?.position
     val density = LocalDensity.current
     LaunchedEffect(mapLoaded, picked) {
-        val target = picked?.toLatLng() ?: return@LaunchedEffect
+        val target = picked ?: return@LaunchedEffect
         if (!mapLoaded) return@LaunchedEffect
-        val point = camera.projection?.toScreenLocation(target) ?: return@LaunchedEffect
-        val size = mapSize()
+        val point = camera.projection?.screenLocationFromPosition(target.toPosition()) ?: return@LaunchedEffect
+        val size = with(density) { mapSize().toSize().toDpSize() }
         // The callout rises above its site, so the site needs room below the top bar.
-        val top = with(density) { (coveredTop + CALLOUT_HEIGHT).roundToPx() }
-        val bottom = size.height - with(density) { coveredBottom.roundToPx() }
-        val inSight = point.x in 0..size.width && point.y in top..bottom
-        if (!inSight) camera.animate(CameraUpdateFactory.newLatLng(target))
+        val inSight = point.x in 0.dp..size.width && point.y in (coveredTop + CALLOUT_HEIGHT)..(size.height - coveredBottom)
+        if (!inSight) camera.animateTo(camera.position.copy(target = target.toPosition()))
     }
 }
+
+private val CameraPositionSaver = listSaver<CameraPosition?, Double>(
+    save = { it?.let { p -> listOf(p.target.longitude, p.target.latitude, p.zoom, p.bearing, p.tilt) }.orEmpty() },
+    restore = {
+        if (it.isEmpty()) null
+        else CameraPosition(target = Position(longitude = it[0], latitude = it[1]), zoom = it[2], bearing = it[3], tilt = it[4])
+    },
+)
 
 private val CalloutTail = GenericShape { size, _ ->
     moveTo(0f, 0f)
@@ -200,11 +233,10 @@ private val CalloutTail = GenericShape { size, _ ->
     close()
 }
 
-/** Above the faded pills; the callout above the discs. */
-private const val CANDIDATE_Z = 1f
-private const val SELECTED_Z = 2f
+private const val SITE = "site"
+private const val ICON = "icon"
 
 private val CALLOUT_HEIGHT = 64.dp
 
 /** Room for the discs and the callout at the edges. */
-private const val FIT_PADDING_PX = 160
+private val FIT_PADDING = 56.dp
