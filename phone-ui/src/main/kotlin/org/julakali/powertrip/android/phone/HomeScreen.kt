@@ -87,6 +87,8 @@ import org.julakali.powertrip.shared.ui.HomeViewModel
 import org.julakali.powertrip.shared.ui.SearchRow
 import org.julakali.powertrip.shared.ui.SearchUiState
 import org.julakali.powertrip.shared.ui.SearchViewModel
+import com.stadiamaps.ferrostar.core.NavigationViewModel
+import com.stadiamaps.ferrostar.composeui.runtime.KeepScreenOnDisposableEffect
 import org.koin.androidx.compose.koinViewModel
 import org.julakali.powertrip.shared.resources.Res
 import org.julakali.powertrip.shared.resources.home_mode_off
@@ -101,7 +103,7 @@ import org.julakali.powertrip.shared.resources.phone_permission_message
 import org.julakali.powertrip.shared.resources.phone_status_location_unavailable
 import org.julakali.powertrip.shared.resources.plan_planning
 
-private enum class HomeMode { BROWSING, SEARCHING, TRIP, ACTIVE_ROUTE }
+private enum class HomeMode { BROWSING, SEARCHING, TRIP, ACTIVE_ROUTE, DRIVING }
 
 /** The map screen with its state holder attached. */
 @Composable
@@ -140,6 +142,11 @@ fun HomeRoute(
     chargeNow: ChargeNowSheetUiState.Open?,
     onCandidateTapped: (ChargeNowCandidate) -> Unit,
     onCandidateOpened: (ChargeNowCandidate) -> Unit,
+    /** Where the started drive goes, `null` while nothing is driven. */
+    drivingThrough: List<LatLon>?,
+    onEndDriving: () -> Unit,
+    /** The trip's stops, asked for during a drive. */
+    onShowStops: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = koinViewModel(),
     searchViewModel: SearchViewModel = koinViewModel(),
@@ -152,9 +159,26 @@ fun HomeRoute(
         if (hasPermission == true) viewModel.onLocationPermissionGranted()
     }
 
+    // Turn-by-turn needs the real map: without one there is no session either.
+    val session: NavigationSessionViewModel? = if (LocalMapRendering.current && !LocalInspectionMode.current) koinViewModel() else null
+    val sessionState = session?.sessionState?.collectAsStateWithLifecycle()?.value ?: NavigationSessionState.Idle
+    if (session != null) {
+        // A re-plan changes the waypoints, and the session takes the new route over.
+        LaunchedEffect(session, drivingThrough) {
+            if (drivingThrough != null) session.navigate(drivingThrough) else session.stopNavigation()
+        }
+        if (drivingThrough != null) KeepScreenOnDisposableEffect()
+    }
+
     HomeScreen(
         uiState = uiState,
         search = searchUi,
+        driving = drivingThrough != null,
+        sessionState = sessionState,
+        navigation = session,
+        onRetryRoute = { session?.retry() },
+        onEndDriving = onEndDriving,
+        onShowStops = onShowStops,
         trip = trip,
         activeRouteOnMap = activeRouteOnMap,
         destination = destination,
@@ -227,8 +251,17 @@ fun HomeScreen(
     chargeNow: ChargeNowSheetUiState.Open? = null,
     onCandidateTapped: (ChargeNowCandidate) -> Unit = {},
     onCandidateOpened: (ChargeNowCandidate) -> Unit = {},
+    /** A drive is on: the search bar and the pills make way for turn-by-turn. */
+    driving: Boolean = false,
+    sessionState: NavigationSessionState = NavigationSessionState.Idle,
+    /** What the map navigates with; `null` where no map renders. */
+    navigation: NavigationViewModel? = null,
+    onRetryRoute: () -> Unit = {},
+    onEndDriving: () -> Unit = {},
+    onShowStops: () -> Unit = {},
 ) {
     val homeMode = when {
+        driving -> HomeMode.DRIVING
         search.expanded -> HomeMode.SEARCHING
         trip != null && activeRouteOnMap -> HomeMode.ACTIVE_ROUTE
         trip != null -> HomeMode.TRIP
@@ -239,10 +272,12 @@ fun HomeScreen(
     val scope = rememberCoroutineScope()
 
     Box(modifier = modifier) {
-        if (LocalInspectionMode.current || !LocalMapRendering.current) {
+        if (navigation == null || LocalInspectionMode.current || !LocalMapRendering.current) {
             Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainer))
         } else {
             HomeMap(
+                navigation = navigation,
+                onEndDriving = onEndDriving,
                 position = uiState.position,
                 // The route replaces the browsing markers.
                 chargers = if (homeMode == HomeMode.TRIP || homeMode == HomeMode.ACTIVE_ROUTE) emptyList() else uiState.chargers,
@@ -261,6 +296,11 @@ fun HomeScreen(
 
         // A mode that is on tints the screen's edges, so it can't stay on unnoticed.
         ModeGlow(uiState.mode)
+        if (homeMode == HomeMode.DRIVING) {
+            // Ferrostar's cards own the screen's edges; only the stops and the route's state are ours.
+            DrivingOverlay(sessionState, onRetry = onRetryRoute, onShowStops = onShowStops)
+            return@Box
+        }
         if (homeMode != HomeMode.SEARCHING) {
             ModeFlag(uiState.mode, onDismiss = onModeDismiss, modifier = Modifier.align(Alignment.CenterEnd))
         }

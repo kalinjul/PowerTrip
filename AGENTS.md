@@ -277,7 +277,7 @@ The rules that hold everywhere:
   No key, no Google Maps SDK. The OpenStreetMap credit on the map stays
   visible.
 - **Turn-by-turn is Ferrostar**, Android-only, in `phone-ui`
-  (`NavigationSession.kt`, `FerrostarNavigation.kt`, `NavigationScreen.kt`). What it navigates comes
+  (`NavigationSession.kt`, `FerrostarNavigation.kt`, `DrivingOverlay.kt`). What it navigates comes
   from the shared `TripNavigationViewModel`: the committed trip's charging
   stops, then the destination.
 - **TEMPORARY third-party server.** Ferrostar fetches its routes from

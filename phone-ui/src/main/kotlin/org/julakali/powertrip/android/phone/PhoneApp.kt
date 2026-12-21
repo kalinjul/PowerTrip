@@ -44,6 +44,7 @@ import org.julakali.powertrip.shared.ui.ActiveRouteViewModel
 import org.julakali.powertrip.shared.ui.ChargeNowSheetUiState
 import org.julakali.powertrip.shared.ui.ChargeNowViewModel
 import org.julakali.powertrip.shared.domain.ChargeNowCandidate
+import org.julakali.powertrip.shared.ui.TripNavigationViewModel
 import org.julakali.powertrip.shared.ui.TripViewModel
 import org.koin.androidx.compose.koinViewModel
 import kotlinx.coroutines.CoroutineScope
@@ -78,6 +79,7 @@ fun PhoneApp(librariesRes: Int) {
     val searchViewModel: SearchViewModel = koinViewModel()
     val activeRouteViewModel: ActiveRouteViewModel = koinViewModel()
     val chargeNowViewModel: ChargeNowViewModel = koinViewModel()
+    val tripNavigationViewModel: TripNavigationViewModel = koinViewModel()
 
     val phoneAppUi by phoneAppViewModel.uiState.collectAsStateWithLifecycle()
     val drawerUi by drawerViewModel.uiState.collectAsStateWithLifecycle()
@@ -85,6 +87,7 @@ fun PhoneApp(librariesRes: Int) {
     val searchUi by searchViewModel.uiState.collectAsStateWithLifecycle()
     val committedUi by activeRouteViewModel.uiState.collectAsStateWithLifecycle()
     val chargeNowUi by chargeNowViewModel.uiState.collectAsStateWithLifecycle()
+    val navigationUi by tripNavigationViewModel.uiState.collectAsStateWithLifecycle()
     val chargeNowOpen = chargeNowUi as? ChargeNowSheetUiState.Open
     val sheet = tripUi as? TripUiState.Sheet
     val planned = sheet as? TripUiState.Planned
@@ -147,7 +150,10 @@ fun PhoneApp(librariesRes: Int) {
         },
         onOpenGarage = { navigator.openFromRoot(Garage) },
         onCommitted = { navigator.openFromRoot(ActiveRoute) },
-        onStarted = { navigator.openFromRoot(Navigation) },
+        onStarted = {
+            navigator.openFromRoot(Home)
+            tripNavigationViewModel.start()
+        },
     )
 
     PhoneAppDrawer(
@@ -187,7 +193,8 @@ fun PhoneApp(librariesRes: Int) {
                 HomeRoute(
                     hasPermission = phoneAppUi.hasLocationPermission,
                     planningInProgress = tripUi is TripUiState.Planning,
-                    trip = planned?.plan ?: activeRouteOnMap?.plan,
+                    // A drive draws its own route.
+                    trip = planned?.plan ?: activeRouteOnMap?.plan?.takeUnless { navigationUi.driving },
                     activeRouteOnMap = activeRouteOnMap != null,
                     destination = sheet?.destination ?: activeRouteOnMap?.plan?.destination,
                     // The fit runs the moment the trip appears; the sheet is still rising then.
@@ -229,6 +236,9 @@ fun PhoneApp(librariesRes: Int) {
                     chargeNow = chargeNowOpen,
                     onCandidateTapped = { candidate -> chargeNowViewModel.onCandidateSelected(candidate.site.id) },
                     onCandidateOpened = ::openCandidate,
+                    drivingThrough = navigationUi.target?.waypoints?.takeIf { navigationUi.driving },
+                    onEndDriving = tripNavigationViewModel::stop,
+                    onShowStops = { navigator.openFromRoot(ActiveRoute) },
                     // No scaffold padding: the map draws under the status bar.
                     modifier = Modifier
                         .fillMaxSize()
@@ -248,6 +258,14 @@ fun PhoneApp(librariesRes: Int) {
         onTripEnded = { snackbar.show(scope, Texts.string(Res.string.active_route_ended)) },
         activeRouteTitle = activeRouteTitle,
         onShowActiveRouteOnMap = activeRouteViewModel::onShowOnMap,
+        onStartNavigation = if (navigationUi.driving) {
+            null
+        } else {
+            {
+                navigator.openFromRoot(Home)
+                tripNavigationViewModel.start()
+            }
+        },
         modifier = Modifier.fillMaxSize(),
     )
 
@@ -258,6 +276,7 @@ fun PhoneApp(librariesRes: Int) {
         when {
             drawerState.isOpen -> null
             searchUi.expanded -> searchViewModel::onClosed
+            navigationUi.driving -> tripNavigationViewModel::stop
             chargeNowOpen != null -> chargeNowViewModel::onSheetClosed
             planned != null && sheetState.currentValue == SheetValue.Expanded -> ::collapseTripSheet
             sheet != null -> tripViewModel::clear

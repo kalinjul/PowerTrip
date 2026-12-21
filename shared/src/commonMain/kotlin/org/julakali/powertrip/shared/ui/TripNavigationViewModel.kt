@@ -2,9 +2,11 @@ package org.julakali.powertrip.shared.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import org.julakali.powertrip.shared.domain.CommittedTrip
 import org.julakali.powertrip.shared.domain.LatLon
 import org.julakali.powertrip.shared.domain.TripRepository
@@ -15,21 +17,42 @@ data class NavigationTarget(val waypoints: List<LatLon>, val destinationName: St
 data class TripNavigationUiState(
     /** `null` without a committed trip: nothing to navigate. */
     val target: NavigationTarget? = null,
+    /** The driver started turn-by-turn along [target]. */
+    val driving: Boolean = false,
 )
 
 /** The committed trip as something to navigate; a re-plan changes the target, ending the trip clears it. */
-class TripNavigationViewModel(trips: TripRepository) : ViewModel() {
+class TripNavigationViewModel(private val trips: TripRepository) : ViewModel() {
 
-    val uiState: StateFlow<TripNavigationUiState> = trips.state
-        .map { it.committed.toUiState() }
-        .stateIn(viewModelScope, WhileUiSubscribed, trips.state.value.committed.toUiState())
+    private val started = MutableStateFlow(false)
+
+    val uiState: StateFlow<TripNavigationUiState> = combine(trips.state, started) { state, started ->
+        state.committed.toUiState(started)
+    }.stateIn(viewModelScope, WhileUiSubscribed, trips.state.value.committed.toUiState(started = false))
+
+    init {
+        // The next trip waits for its own start.
+        viewModelScope.launch {
+            trips.state.collect { if (it.committed == null) started.value = false }
+        }
+    }
+
+    fun start() {
+        started.value = trips.state.value.committed != null
+    }
+
+    /** Ends the drive; the trip itself stays under way. */
+    fun stop() {
+        started.value = false
+    }
 }
 
-private fun CommittedTrip?.toUiState() = TripNavigationUiState(
-    target = this?.plan?.let { plan ->
+private fun CommittedTrip?.toUiState(started: Boolean): TripNavigationUiState {
+    val target = this?.plan?.let { plan ->
         NavigationTarget(
             waypoints = plan.stops.map { it.site.position } + plan.destination.position,
             destinationName = plan.destination.name,
         )
-    },
-)
+    }
+    return TripNavigationUiState(target = target, driving = started && target != null)
+}

@@ -42,9 +42,14 @@ import org.julakali.powertrip.shared.domain.LatLon
 import org.julakali.powertrip.shared.domain.MapCharger
 import org.julakali.powertrip.shared.domain.OperatorShortName
 import org.julakali.powertrip.shared.ui.ChargeNowSheetUiState
+import com.stadiamaps.ferrostar.core.NavigationViewModel
+import com.stadiamaps.ferrostar.maplibreui.runtime.NavigationCameraMode
+import com.stadiamaps.ferrostar.maplibreui.runtime.NavigationMapState
+import com.stadiamaps.ferrostar.maplibreui.runtime.rememberNavigationMapState
+import com.stadiamaps.ferrostar.maplibreui.views.DynamicallyOrientingNavigationView
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.maplibre.compose.camera.CameraPosition
 import org.maplibre.compose.camera.CameraState
-import org.maplibre.compose.camera.rememberCameraState
 import org.maplibre.compose.expressions.ast.Expression
 import org.maplibre.compose.expressions.dsl.case
 import org.maplibre.compose.expressions.dsl.const
@@ -60,7 +65,6 @@ import org.maplibre.compose.layers.FillLayer
 import org.maplibre.compose.layers.LineLayer
 import org.maplibre.compose.layers.SymbolLayer
 import org.maplibre.compose.map.MapOptions
-import org.maplibre.compose.map.MaplibreMap
 import org.maplibre.compose.map.OrnamentOptions
 import org.maplibre.compose.sources.GeoJsonData
 import org.maplibre.compose.sources.getBaseSource
@@ -122,7 +126,9 @@ data class RouteStop(val index: Int, val position: LatLon)
 
 /** The home camera, owned by the screen so its controls can drive it. */
 @Stable
-class HomeCamera internal constructor(val state: CameraState) {
+class HomeCamera internal constructor(internal val map: NavigationMapState) {
+
+    val state: CameraState get() = map.cameraState
 
     /** What the bar on top and the sheet below cover; a target is centred in what is left. */
     internal var covered by mutableStateOf(PaddingValues(0.dp))
@@ -140,17 +146,32 @@ class HomeCamera internal constructor(val state: CameraState) {
     suspend fun faceNorth() {
         state.animateTo(state.position.copy(bearing = 0.0, tilt = 0.0))
     }
+
+    /** Back to the driver's hands after a drive: no following, flat and north up. */
+    internal suspend fun release() {
+        map.cameraMode = NavigationCameraMode.FREE
+        faceNorth()
+    }
 }
 
 @Composable
 fun rememberHomeCamera(position: LatLon?): HomeCamera {
-    val state = rememberCameraState(CameraPosition(target = (position ?: FALLBACK_CENTER).toPosition(), zoom = HOME_ZOOM))
-    return remember(state) { HomeCamera(state) }
+    // Free until a drive starts: browsing doesn't follow the driver around.
+    val map = rememberNavigationMapState(initialCameraMode = NavigationCameraMode.FREE)
+    var placed by rememberSaveable { mutableStateOf(false) }
+    return remember(map) {
+        if (!placed) {
+            map.cameraState.position = CameraPosition(target = (position ?: FALLBACK_CENTER).toPosition(), zoom = HOME_ZOOM)
+            placed = true
+        }
+        HomeCamera(map)
+    }
 }
 
 /**
  * Home map: viewport-driven. The map reports every settled camera position
  * upward (`null` below [MIN_CHARGER_ZOOM]); the caller passes the chargers back down.
+ * During a drive the same map follows the driver under Ferrostar's cards.
  */
 @Composable
 fun HomeMap(
@@ -160,6 +181,9 @@ fun HomeMap(
     /** How much of the map's bottom the trip sheet covers. */
     bottomInset: Dp,
     camera: HomeCamera,
+    navigation: NavigationViewModel,
+    /** Ferrostar's own end button. */
+    onEndDriving: () -> Unit,
     onViewportChanged: (BoundingBox?) -> Unit,
     onChargerTapped: (MapCharger) -> Unit,
     /** A numbered route marker, by its 1-based index. */
@@ -178,7 +202,15 @@ fun HomeMap(
 
     // No projection to read a viewport from until the map itself is up, so the
     // first run waits for it — otherwise nothing loads until the driver pans.
-    var mapLoaded by remember { mutableStateOf(false) }
+    val mapLoaded = cameraState.projection != null
+
+    val navigationState by navigation.navigationUiState.collectAsStateWithLifecycle()
+    val driving = navigationState.isNavigating()
+    var wasDriving by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(driving) {
+        if (wasDriving && !driving) camera.release()
+        wasDriving = driving
+    }
 
     // Load once the camera settles. Also fires for the initial position.
     LaunchedEffect(mapLoaded, cameraState.isCameraMoving) {
@@ -226,19 +258,18 @@ fun HomeMap(
 
     val images = rememberMarkerImages()
 
-    MaplibreMap(
-        baseStyle = mapStyle(),
-        cameraState = cameraState,
-        // The compass and scale bar would sit under the search bar; ours replace them.
-        options = MapOptions(
-            ornamentOptions = OrnamentOptions(
-                padding = PaddingValues(start = 8.dp, end = 8.dp, bottom = bottomInset + 8.dp),
-                isCompassEnabled = false,
-                isScaleBarEnabled = false,
-            ),
-        ),
-        onMapLoadFinished = { mapLoaded = true },
+    // One map for browsing and driving: Ferrostar adds its cards, route line and
+    // following camera only while it navigates.
+    DynamicallyOrientingNavigationView(
         modifier = modifier.onSizeChanged { mapSize = it },
+        baseStyle = mapStyle(),
+        navigationMapState = camera.map,
+        viewModel = navigation,
+        // The compass and scale bar would sit under the search bar; ours replace them.
+        mapOptions = MapOptions(ornamentOptions = OrnamentOptions(isCompassEnabled = false, isScaleBarEnabled = false)),
+        // Above the trip sheet while browsing; during a drive Ferrostar clears its own cards.
+        ornamentPadding = if (driving) null else PaddingValues(bottom = bottomInset),
+        onTapExit = onEndDriving,
     ) {
         FlatBuildings()
         if (route != null) RouteLayers(route, images, onStopTapped)
@@ -247,7 +278,8 @@ fun HomeMap(
         } else {
             ChargerLayers(chargers, images, onChargerTapped)
         }
-        position?.let { LocationDot(it) }
+        // A drive brings Ferrostar's own arrow.
+        if (!driving) position?.let { LocationDot(it) }
     }
 }
 

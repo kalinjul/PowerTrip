@@ -59,6 +59,8 @@ import org.julakali.powertrip.shared.resources.garage_vehicle_row
 import org.julakali.powertrip.shared.resources.home_pill_active_route
 import org.julakali.powertrip.shared.resources.home_pill_charge_now
 import org.julakali.powertrip.shared.resources.home_search_back
+import org.julakali.powertrip.shared.resources.nav_start
+import org.julakali.powertrip.shared.resources.nav_stops
 import org.julakali.powertrip.shared.resources.home_search_hint
 import org.julakali.powertrip.shared.resources.home_settings
 import org.julakali.powertrip.shared.resources.home_trip_clear
@@ -245,6 +247,68 @@ class PhoneAppFlowTest {
         compose.onNodeWithText(compose.string(Res.string.active_route_end)).performClick()
         waitForTextGone(compose.string(Res.string.active_route_end))
         compose.onNodeWithText(pill).assertIsNotEnabled()
+        assertNull(harness.trips.state.value.committed)
+    }
+
+    @Test
+    fun `start turns the map into the drive, and back ends it with the trip still under way`() {
+        launch()
+        val stops = compose.string(Res.string.nav_stops)
+        searchAndPick()
+        waitForTrip()
+
+        compose.onNodeWithText(compose.string(Res.string.nav_start)).performClick()
+
+        // No page opens: the map stays, its search bar and pills make way.
+        compose.waitUntil(5_000) { compose.onAllNodesWithContentDescription(stops).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText(searchHint()).assertDoesNotExist()
+        compose.onNodeWithText(chargeNowPill()).assertDoesNotExist()
+        assertNotNull(harness.trips.state.value.committed)
+
+        pressBack()
+
+        waitForText(searchHint())
+        compose.onNodeWithContentDescription(stops).assertDoesNotExist()
+        assertNotNull(harness.trips.state.value.committed)
+    }
+
+    @Test
+    fun `during a drive the stops are one tap away, without a second start`() {
+        launch()
+        val end = compose.string(Res.string.active_route_end)
+        val stops = compose.string(Res.string.nav_stops)
+        searchAndPick()
+        waitForTrip()
+        compose.onNodeWithText(compose.string(Res.string.nav_start)).performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithContentDescription(stops).fetchSemanticsNodes().isNotEmpty() }
+
+        compose.onNodeWithContentDescription(stops).performClick()
+
+        waitForText(end)
+        compose.onNodeWithText(compose.string(Res.string.nav_start)).assertDoesNotExist()
+
+        // Back returns to the drive, not to browsing.
+        pressBack()
+        waitForTextGone(end)
+        compose.onNodeWithContentDescription(stops).assertIsDisplayed()
+    }
+
+    @Test
+    fun `ending the trip from the stops ends the drive too`() {
+        launch()
+        val end = compose.string(Res.string.active_route_end)
+        val stops = compose.string(Res.string.nav_stops)
+        searchAndPick()
+        waitForTrip()
+        compose.onNodeWithText(compose.string(Res.string.nav_start)).performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithContentDescription(stops).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithContentDescription(stops).performClick()
+        waitForText(end)
+
+        compose.onNodeWithText(end).performClick()
+
+        waitForText(searchHint())
+        compose.onNodeWithContentDescription(stops).assertDoesNotExist()
         assertNull(harness.trips.state.value.committed)
     }
 

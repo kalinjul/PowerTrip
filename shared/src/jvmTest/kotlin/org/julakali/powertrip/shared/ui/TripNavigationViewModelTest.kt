@@ -17,6 +17,9 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+import kotlin.test.assertFalse
 
 class TripNavigationViewModelTest {
 
@@ -95,6 +98,45 @@ class TripNavigationViewModelTest {
         trips.update { it.ended() }
 
         assertNull(viewModel.uiState.await { it.target == null }.target)
+    }
+
+    @Test
+    fun `a committed trip is not driven until the driver starts`() = runBlocking {
+        commit(plan())
+        val viewModel = viewModel()
+
+        assertFalse(viewModel.uiState.await { it.target != null }.driving)
+
+        viewModel.start()
+        assertTrue(viewModel.uiState.await { it.driving }.driving)
+
+        viewModel.stop()
+        val stopped = viewModel.uiState.await { !it.driving }
+        assertNotNull(stopped.target, "stopping the drive leaves the trip under way")
+        Unit
+    }
+
+    @Test
+    fun `start without a trip drives nowhere`() = runBlocking {
+        val viewModel = viewModel()
+
+        viewModel.start()
+
+        assertFalse(viewModel.uiState.await { true }.driving)
+    }
+
+    @Test
+    fun `ending the trip ends the drive, and the next trip waits for its own start`() = runBlocking {
+        commit(plan())
+        val viewModel = viewModel()
+        viewModel.start()
+        viewModel.uiState.await { it.driving }
+
+        trips.update { it.ended() }
+        viewModel.uiState.await { it.target == null && !it.driving }
+        commit(plan())
+
+        assertFalse(viewModel.uiState.await { it.target != null }.driving)
     }
 
     private suspend fun <T> StateFlow<T>.await(matching: (T) -> Boolean): T =

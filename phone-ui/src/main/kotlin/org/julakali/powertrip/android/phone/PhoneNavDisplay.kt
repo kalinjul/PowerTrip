@@ -54,6 +54,8 @@ fun PhoneNavDisplay(
     activeRouteTitle: String?,
     /** The active route page's map button: the page closes, and the home map shows the route. */
     onShowActiveRouteOnMap: () -> Unit,
+    /** `null` while the drive is already on. */
+    onStartNavigation: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     NavDisplay(
@@ -146,20 +148,10 @@ fun PhoneNavDisplay(
                             onTripEnded()
                         },
                         onOpenGarage = { navigator.open(Garage) },
-                        onStartNavigation = { navigator.openFromRoot(Navigation) },
+                        onStartNavigation = onStartNavigation,
                         modifier = Modifier.fillMaxSize().padding(pagePadding),
                     )
                 }
-            }
-
-            entry<Navigation> {
-                NavigationRoute(
-                    onOpenStop = onOpenStop,
-                    onSendToMaps = onSendToMaps,
-                    onEnded = onTripEnded,
-                    onOpenGarage = { navigator.open(Garage) },
-                    onClose = navigator::back,
-                )
             }
 
             entry<Legal> {

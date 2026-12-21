@@ -33,10 +33,6 @@ data object Licenses : PhoneDestination
 @Serializable
 data object ActiveRoute : PhoneDestination
 
-/** Turn-by-turn along the committed trip. */
-@Serializable
-data object Navigation : PhoneDestination
-
 val DrawerTarget.destination: PhoneDestination
     get() = when (this) {
         DrawerTarget.VEHICLE -> Garage
