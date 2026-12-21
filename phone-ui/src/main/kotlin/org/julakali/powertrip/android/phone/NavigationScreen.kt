@@ -26,6 +26,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.FormatListBulleted
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -200,12 +201,19 @@ private fun StopsHandle(onClick: () -> Unit, modifier: Modifier = Modifier) {
 private fun OutdatedRouteNotice(rerouting: Boolean, onRetry: () -> Unit, modifier: Modifier = Modifier) {
     var dismissed by remember(rerouting) { mutableStateOf(false) }
     if (dismissed) return
+    val colors = MaterialTheme.colorScheme
     Snackbar(
+        // The app's snackbar colours, not Material's inverse ones.
+        containerColor = colors.surface,
+        contentColor = colors.onSurface,
+        dismissActionContentColor = colors.onSurfaceVariant,
         action = {
             if (rerouting) {
                 CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.padding(end = 12.dp).size(20.dp))
             } else {
-                TextButton(onClick = onRetry) { Text(stringResource(Res.string.nav_retry)) }
+                TextButton(onClick = onRetry, colors = ButtonDefaults.textButtonColors(contentColor = colors.primary)) {
+                    Text(stringResource(Res.string.nav_retry))
+                }
             }
         },
         dismissAction = {

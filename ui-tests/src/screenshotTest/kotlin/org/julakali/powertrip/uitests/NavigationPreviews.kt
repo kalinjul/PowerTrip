@@ -78,3 +78,9 @@ fun NavigationStopsPreview() = Screen(NavigationSessionState.Navigating(), page 
 @Preview(name = "navigation-reroute-failed-dark", locale = "de", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 fun NavigationRerouteFailedPreview() = Screen(NavigationSessionState.Navigating(routeOutdated = true))
+
+@PreviewTest
+@Preview(name = "navigation-rerouting-light", locale = "de", showBackground = true)
+@Preview(name = "navigation-rerouting-dark", locale = "de", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+fun NavigationReroutingPreview() = Screen(NavigationSessionState.Navigating(routeOutdated = true, rerouting = true))
