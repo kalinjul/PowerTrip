@@ -95,8 +95,11 @@ sealed interface TripEvent {
     /** Planning failed outside the planner's own outcomes, e.g. the backend was unreachable. */
     data object NoConnection : TripEvent
 
-    /** The plan went to Maps and is the committed trip now. */
+    /** The plan is the committed trip now. */
     data object TripCommitted : TripEvent
+
+    /** Committed like [TripCommitted], and the driver wants the app's own navigation along it. */
+    data object TripStarted : TripEvent
 }
 
 /** Planning a trip and everything the result screen shows. */
@@ -190,16 +193,18 @@ class TripViewModel(
         events.value = if (result == TripPlanResult.NoVehicle) TripEvent.VehicleMissing else TripEvent.SheetReady
     }
 
-    /**
-     * The plan just went to Maps: it becomes the committed trip and leaves the
-     * home screen, which goes back to browsing.
-     */
-    fun commit() {
+    /** The plan becomes the committed trip and leaves the home screen, which goes back to browsing. */
+    fun commit() = commit(TripEvent.TripCommitted)
+
+    /** Commits like [commit], for the app's own navigation. */
+    fun start() = commit(TripEvent.TripStarted)
+
+    private fun commit(done: TripEvent) {
         val current = uiState.value as? TripUiState.Planned ?: return
         viewModelScope.launch {
             commitTrip(CommitTripInteractor.Params(current.plan, current.startSocPercent)).onSuccess {
                 resetEditing()
-                events.value = TripEvent.TripCommitted
+                events.value = done
             }
         }
     }

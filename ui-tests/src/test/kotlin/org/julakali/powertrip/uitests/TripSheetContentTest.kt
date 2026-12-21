@@ -12,6 +12,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.onNodeWithText
 import org.junit.Assert.assertFalse
 import org.julakali.powertrip.shared.resources.nav_start
@@ -106,6 +107,12 @@ class TripSheetContentTest {
     }
 
     private val stops get() = Fixtures.plan.stops
+
+    @Test
+    fun `while a section is picked start is off, the section is for maps`() {
+        sheet(selection = SectionSelection(selecting = true, a = 1, b = 2), withNavigation = true)
+        compose.onNodeWithText(compose.string(Res.string.nav_start)).assertIsNotEnabled()
+    }
 
     @Test
     fun `start begins our own navigation and sends nothing to maps`() {

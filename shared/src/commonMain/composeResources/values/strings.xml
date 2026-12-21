@@ -380,5 +380,6 @@
     <string name="nav_finding_route">Finding the route…</string>
     <string name="nav_no_route">No route found. Check your connection and try again.</string>
     <string name="nav_no_position">No position yet. Navigation starts once your location is known.</string>
+    <string name="nav_reroute_failed">Couldn't load the new route. Still following the old one.</string>
     <string name="nav_retry">Try again</string>
 </resources>

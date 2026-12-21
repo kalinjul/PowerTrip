@@ -229,7 +229,13 @@ fun TripSheetContent(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).navigationBarsPadding(),
             ) {
                 if (onStartNavigation != null) {
-                    Button(onClick = onStartNavigation, shape = MaterialTheme.shapes.small, modifier = Modifier.weight(1f)) {
+                    // Start drives the whole trip; a section being picked is for Maps.
+                    Button(
+                        onClick = onStartNavigation,
+                        enabled = !selection.selecting,
+                        shape = MaterialTheme.shapes.small,
+                        modifier = Modifier.weight(1f),
+                    ) {
                         Icon(Icons.Filled.Navigation, contentDescription = null, modifier = Modifier.size(15.dp))
                         Text(stringResource(Res.string.nav_start), maxLines = 1, modifier = Modifier.padding(start = 6.dp))
                     }

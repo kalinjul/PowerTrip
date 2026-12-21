@@ -13,6 +13,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -23,6 +24,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.UiComposable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.Dp
@@ -153,7 +155,7 @@ fun HomeMap(
 ) {
     val cameraState = camera.state
     val covered = PaddingValues(top = TOP_CONTROLS_HEIGHT, bottom = bottomInset)
-    camera.covered = covered
+    SideEffect { camera.covered = covered }
 
     // No projection to read a viewport from until the map itself is up, so the
     // first run waits for it — otherwise nothing loads until the driver pans.
@@ -229,7 +231,7 @@ fun HomeMap(
     }
 }
 
-/** Dots when zoomed out, pills from [PILL_ZOOM] on; the map fades between the two itself. */
+/** Dots when zoomed out, pills from [PILL_ZOOM] on. */
 @Composable
 @MaplibreComposable
 private fun ChargerLayers(chargers: List<MapCharger>, images: MarkerImages, onChargerTapped: (MapCharger) -> Unit) {
@@ -374,7 +376,7 @@ internal fun <K : Any> MarkerImages.byProperty(
     property: String,
     keys: Set<K>,
     name: (K) -> String = { it.toString() },
-    content: @Composable (K) -> Unit,
+    content: @Composable @UiComposable (K) -> Unit,
 ): Expression<ImageValue> {
     val fallback = remember(this) { image(of(TransparentKey) { Box(Modifier.size(1.dp)) }) }
     return remember(this, property, keys) {

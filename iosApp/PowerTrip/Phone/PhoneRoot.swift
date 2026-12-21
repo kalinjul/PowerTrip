@@ -259,7 +259,7 @@ struct PhoneRoot: View {
                 alert = .vehicleMissing
             case .noConnection:
                 alert = .message(localized("plan_failed_no_connection"))
-            case .tripCommitted:
+            case .tripCommitted, .tripStarted:
                 path = [.activeRoute]
             }
             session.trip.onEventHandled()

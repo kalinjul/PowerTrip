@@ -16,6 +16,7 @@ import org.julakali.powertrip.shared.resources.common_back
 import org.julakali.powertrip.shared.resources.nav_finding_route
 import org.julakali.powertrip.shared.resources.nav_no_position
 import org.julakali.powertrip.shared.resources.nav_no_route
+import org.julakali.powertrip.shared.resources.nav_reroute_failed
 import org.julakali.powertrip.shared.resources.nav_retry
 import org.julakali.powertrip.shared.resources.nav_stops
 import org.julakali.powertrip.shared.ui.NavigationTarget
@@ -32,7 +33,7 @@ class NavigationScreenTest {
 
     private var retries = 0
 
-    private fun screen(state: NavigationSessionState = NavigationSessionState.Navigating) {
+    private fun screen(state: NavigationSessionState = NavigationSessionState.Navigating()) {
         compose.setThemedContent {
             NavigationScreen(
                 target = NavigationTarget(listOf(LatLon(48.137, 11.575)), "München"),
@@ -103,8 +104,22 @@ class NavigationScreenTest {
     }
 
     @Test
+    fun `waiting for a position needs no button, it goes on by itself`() {
+        screen(NavigationSessionState.NoPosition)
+        compose.onNodeWithText(compose.string(Res.string.nav_retry)).assertDoesNotExist()
+    }
+
+    @Test
+    fun `a re-plan whose route didn't come says the old one is still followed`() {
+        screen(NavigationSessionState.Navigating(routeOutdated = true))
+        compose.onNodeWithText(compose.string(Res.string.nav_reroute_failed)).assertIsDisplayed()
+        compose.onNodeWithText(compose.string(Res.string.nav_retry)).performClick()
+        assertEquals(1, retries)
+    }
+
+    @Test
     fun `once navigating nothing covers the map`() {
-        screen(NavigationSessionState.Navigating)
+        screen(NavigationSessionState.Navigating())
         compose.onNodeWithText(compose.string(Res.string.nav_finding_route)).assertDoesNotExist()
         compose.onNodeWithText(compose.string(Res.string.nav_retry)).assertDoesNotExist()
     }

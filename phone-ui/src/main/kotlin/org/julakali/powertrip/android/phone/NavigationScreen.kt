@@ -1,6 +1,7 @@
 package org.julakali.powertrip.android.phone
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -46,6 +47,7 @@ import org.julakali.powertrip.shared.resources.Res
 import org.julakali.powertrip.shared.resources.nav_finding_route
 import org.julakali.powertrip.shared.resources.nav_no_position
 import org.julakali.powertrip.shared.resources.nav_no_route
+import org.julakali.powertrip.shared.resources.nav_reroute_failed
 import org.julakali.powertrip.shared.resources.nav_retry
 import org.julakali.powertrip.shared.resources.nav_stops
 import org.julakali.powertrip.shared.ui.NavigationTarget
@@ -120,7 +122,8 @@ fun NavigationScreen(
     BackHandler(enabled = pagerState.currentPage == STOPS_PAGE) {
         scope.launch { pagerState.animateScrollToPage(MAP_PAGE) }
     }
-    HorizontalPager(state = pagerState, modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) { page ->
+    // Both pages stay composed: a map that leaves is a map that loads again.
+    HorizontalPager(state = pagerState, beyondViewportPageCount = 1, modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) { page ->
         when (page) {
             STOPS_PAGE -> Scaffold(
                 topBar = {
@@ -156,10 +159,11 @@ private fun StopsHandle(onClick: () -> Unit, modifier: Modifier = Modifier) {
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(topEnd = 16.dp, bottomEnd = 16.dp),
-        color = MaterialTheme.colorScheme.surface,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         shadowElevation = 3.dp,
         // The system's back swipe owns this edge otherwise.
-        modifier = modifier.systemGestureExclusion().size(width = 36.dp, height = 96.dp),
+        modifier = modifier.systemGestureExclusion().size(width = 48.dp, height = 96.dp),
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(
@@ -179,16 +183,18 @@ private fun SessionNotice(state: NavigationSessionState, onRetry: () -> Unit, mo
         NavigationSessionState.FindingRoute -> Res.string.nav_finding_route
         NavigationSessionState.NoPosition -> Res.string.nav_no_position
         NavigationSessionState.NoRoute -> Res.string.nav_no_route
-        NavigationSessionState.Idle, NavigationSessionState.Navigating -> return
+        is NavigationSessionState.Navigating -> if (state.routeOutdated) Res.string.nav_reroute_failed else return
+        NavigationSessionState.Idle -> return
     }
+    val waiting = state == NavigationSessionState.FindingRoute || state == NavigationSessionState.NoPosition
     // Clear of the stops tab at the edge.
-    AppCard(modifier = modifier.navigationBarsPadding().padding(horizontal = 52.dp).widthIn(max = 320.dp)) {
+    AppCard(modifier = modifier.navigationBarsPadding().padding(horizontal = 64.dp).widthIn(max = 320.dp)) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.padding(20.dp),
         ) {
-            if (state == NavigationSessionState.FindingRoute) {
+            if (waiting) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
                     Text(stringResource(message), style = MaterialTheme.typography.bodyMedium)

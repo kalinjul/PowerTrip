@@ -105,8 +105,6 @@ fun PhoneApp(librariesRes: Int) {
     val clock = LocalNow.current
     val navigator = rememberPhoneNavigator()
     var floatingControlsHeight by remember { mutableStateOf(0.dp) }
-    // "Start" commits like sending to Maps does, but lands in our own navigation.
-    var navigateOnCommit by remember { mutableStateOf(false) }
 
 
     fun collapseTripSheet() {
@@ -148,10 +146,8 @@ fun PhoneApp(librariesRes: Int) {
             scope.launch { sheetState.partialExpand() }
         },
         onOpenGarage = { navigator.openFromRoot(Garage) },
-        onCommitted = {
-            navigator.openFromRoot(if (navigateOnCommit) Navigation else ActiveRoute)
-            navigateOnCommit = false
-        },
+        onCommitted = { navigator.openFromRoot(ActiveRoute) },
+        onStarted = { navigator.openFromRoot(Navigation) },
     )
 
     PhoneAppDrawer(
@@ -175,10 +171,7 @@ fun PhoneApp(librariesRes: Int) {
             onSendToMaps = { url ->
                 if (openInMaps(url)) tripViewModel.commit()
             },
-            onStartNavigation = {
-                navigateOnCommit = true
-                tripViewModel.commit()
-            },
+            onStartNavigation = tripViewModel::start,
             floatingControlsHeight = floatingControlsHeight,
             viewModel = tripViewModel,
         ) { peek ->
@@ -309,6 +302,7 @@ private fun TripEventEffect(
     onSheetReady: () -> Unit,
     onOpenGarage: () -> Unit,
     onCommitted: () -> Unit,
+    onStarted: () -> Unit,
 ) {
     val event by viewModel.event.collectAsStateWithLifecycle()
 
@@ -324,6 +318,7 @@ private fun TripEventEffect(
             }
             TripEvent.NoConnection -> snackbar.show(scope, getString(Res.string.plan_failed_no_connection))
             TripEvent.TripCommitted -> onCommitted()
+            TripEvent.TripStarted -> onStarted()
         }
         viewModel.onEventHandled()
     }

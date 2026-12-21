@@ -53,7 +53,7 @@ private fun Screen(state: NavigationSessionState, page: Int = MAP_PAGE) {
 @Preview(name = "navigation-map-light", locale = "de", showBackground = true)
 @Preview(name = "navigation-map-dark", locale = "de", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
-fun NavigationMapPreview() = Screen(NavigationSessionState.Navigating)
+fun NavigationMapPreview() = Screen(NavigationSessionState.Navigating())
 
 @PreviewTest
 @Preview(name = "navigation-finding-route-light", locale = "de", showBackground = true)
@@ -71,4 +71,10 @@ fun NavigationNoRoutePreview() = Screen(NavigationSessionState.NoRoute)
 @Preview(name = "navigation-stops-light", locale = "de", showBackground = true)
 @Preview(name = "navigation-stops-dark", locale = "de", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
-fun NavigationStopsPreview() = Screen(NavigationSessionState.Navigating, page = STOPS_PAGE)
+fun NavigationStopsPreview() = Screen(NavigationSessionState.Navigating(), page = STOPS_PAGE)
+
+@PreviewTest
+@Preview(name = "navigation-reroute-failed-light", locale = "de", showBackground = true)
+@Preview(name = "navigation-reroute-failed-dark", locale = "de", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+fun NavigationRerouteFailedPreview() = Screen(NavigationSessionState.Navigating(routeOutdated = true))

@@ -28,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCompositionContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.UiComposable
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -67,7 +68,7 @@ class MarkerImages internal constructor(
 ) {
     private val cache = LruCache<Any, ImageBitmap>(MAX_CACHED_MARKERS)
 
-    fun of(key: Any, content: @Composable () -> Unit): ImageBitmap =
+    fun of(key: Any, content: @Composable @UiComposable () -> Unit): ImageBitmap =
         cache[key] ?: renderToBitmap(parent, compositionContext, content).also { cache.put(key, it) }
 }
 

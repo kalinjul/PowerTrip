@@ -277,13 +277,14 @@ The rules that hold everywhere:
   No key, no Google Maps SDK. The OpenStreetMap credit on the map stays
   visible.
 - **Turn-by-turn is Ferrostar**, Android-only, in `phone-ui`
-  (`NavigationSession.kt`, `NavigationScreen.kt`). What it navigates comes
+  (`NavigationSession.kt`, `FerrostarNavigation.kt`, `NavigationScreen.kt`). What it navigates comes
   from the shared `TripNavigationViewModel`: the committed trip's charging
   stops, then the destination.
 - **TEMPORARY third-party server.** Ferrostar fetches its routes from
   FOSSGIS's public Valhalla (`PUBLIC_VALHALLA_ROUTE_URL`), not from the
   PowerTrip backend, because `/v1/route` carries no turn instructions. It is
-  the one request that bypasses the backend. Don't build on it: the
+  the one routing request that bypasses the backend, and it hands that
+  server the driver's position and the trip's stops. Don't build on it: the
   replacement is a backend endpoint that passes Valhalla's response through,
   and then only that constant's use changes.
 - MapLibre's native renderer doesn't load under Robolectric or in previews.
