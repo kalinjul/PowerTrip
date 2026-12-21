@@ -382,5 +382,6 @@
     <string name="nav_no_route">Keine Route gefunden. Verbindung prüfen und erneut versuchen.</string>
     <string name="nav_no_position">Noch kein Standort. Die Navigation startet, sobald er bekannt ist.</string>
     <string name="nav_reroute_failed">Die neue Route konnte nicht geladen werden. Die bisherige läuft weiter.</string>
+    <string name="nav_dismiss">Schließen</string>
     <string name="nav_retry">Erneut versuchen</string>
 </resources>

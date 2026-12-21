@@ -98,8 +98,13 @@ class NavigationSessionTest {
         assertEquals(NavigationSessionState.Navigating(routeOutdated = true), session.state.value)
         assertFalse("the new stops are still owed a route", session.follows(viaWuerzburg))
 
+        engine.gate = CompletableDeferred()
+        val retry = launch(Dispatchers.Unconfined) { session.retry() }
+        assertEquals(NavigationSessionState.Navigating(routeOutdated = true, rerouting = true), session.state.value)
+        assertTrue(session.follows(viaWuerzburg))
         engine.failing = false
-        session.retry()
+        engine.gate?.complete(Unit)
+        retry.join()
         assertEquals(listOf(viaKassel, viaWuerzburg), engine.guided)
         assertEquals(NavigationSessionState.Navigating(), session.state.value)
     }

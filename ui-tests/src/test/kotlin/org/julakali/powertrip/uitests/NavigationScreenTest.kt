@@ -13,6 +13,7 @@ import org.julakali.powertrip.android.phone.NavigationSessionState
 import org.julakali.powertrip.shared.domain.LatLon
 import org.julakali.powertrip.shared.resources.Res
 import org.julakali.powertrip.shared.resources.common_back
+import org.julakali.powertrip.shared.resources.nav_dismiss
 import org.julakali.powertrip.shared.resources.nav_finding_route
 import org.julakali.powertrip.shared.resources.nav_no_position
 import org.julakali.powertrip.shared.resources.nav_no_route
@@ -115,6 +116,20 @@ class NavigationScreenTest {
         compose.onNodeWithText(compose.string(Res.string.nav_reroute_failed)).assertIsDisplayed()
         compose.onNodeWithText(compose.string(Res.string.nav_retry)).performClick()
         assertEquals(1, retries)
+    }
+
+    @Test
+    fun `the outdated-route bar can be sent away`() {
+        screen(NavigationSessionState.Navigating(routeOutdated = true))
+        compose.onNodeWithContentDescription(compose.string(Res.string.nav_dismiss)).performClick()
+        compose.onNodeWithText(compose.string(Res.string.nav_reroute_failed)).assertDoesNotExist()
+    }
+
+    @Test
+    fun `while another try for the new route runs there is nothing to tap twice`() {
+        screen(NavigationSessionState.Navigating(routeOutdated = true, rerouting = true))
+        compose.onNodeWithText(compose.string(Res.string.nav_reroute_failed)).assertIsDisplayed()
+        compose.onNodeWithText(compose.string(Res.string.nav_retry)).assertDoesNotExist()
     }
 
     @Test

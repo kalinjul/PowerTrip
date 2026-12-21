@@ -14,8 +14,11 @@ sealed interface NavigationSessionState {
     data object Idle : NavigationSessionState
     data object FindingRoute : NavigationSessionState
 
-    /** [routeOutdated]: the trip was re-planned, but the new route didn't come and the old one is still guided. */
-    data class Navigating(val routeOutdated: Boolean = false) : NavigationSessionState
+    /**
+     * [routeOutdated]: the trip was re-planned, but the new route didn't come
+     * and the old one is still guided. [rerouting] while another try runs.
+     */
+    data class Navigating(val routeOutdated: Boolean = false, val rerouting: Boolean = false) : NavigationSessionState
 
     /** Waiting for the first fix; routing goes on by itself once it is there. */
     data object NoPosition : NavigationSessionState
@@ -41,7 +44,7 @@ class NavigationSession(private val engine: TurnByTurnEngine, private val locati
     /** Whether [waypoints] are already on their way to a route, or guided along. */
     fun follows(waypoints: List<LatLon>): Boolean = waypoints == wanted && when (val current = session.value) {
         NavigationSessionState.FindingRoute, NavigationSessionState.NoPosition -> true
-        is NavigationSessionState.Navigating -> !current.routeOutdated
+        is NavigationSessionState.Navigating -> !current.routeOutdated || current.rerouting
         NavigationSessionState.Idle, NavigationSessionState.NoRoute -> false
     }
 
@@ -55,7 +58,7 @@ class NavigationSession(private val engine: TurnByTurnEngine, private val locati
 
     private suspend fun route() {
         val underWay = session.value as? NavigationSessionState.Navigating
-        if (underWay == null) session.value = NavigationSessionState.FindingRoute
+        session.value = underWay?.copy(rerouting = underWay.routeOutdated) ?: NavigationSessionState.FindingRoute
         cancellableRunCatching {
             val from = locations.currentFix() ?: run {
                 if (underWay == null) session.value = NavigationSessionState.NoPosition
@@ -66,7 +69,7 @@ class NavigationSession(private val engine: TurnByTurnEngine, private val locati
             session.value = NavigationSessionState.Navigating()
         }.onFailure { failure ->
             logWarning("No turn-by-turn route", failure)
-            session.value = underWay?.copy(routeOutdated = true) ?: NavigationSessionState.NoRoute
+            session.value = underWay?.copy(routeOutdated = true, rerouting = false) ?: NavigationSessionState.NoRoute
         }
     }
 

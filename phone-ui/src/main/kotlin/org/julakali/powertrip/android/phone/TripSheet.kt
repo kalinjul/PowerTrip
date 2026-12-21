@@ -222,6 +222,10 @@ fun TripSheetContent(
             }
         }
 
+        val sendToMaps = {
+            onSendToMaps()
+            onSectionSent()
+        }
         val actions: @Composable () -> Unit = {
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -240,10 +244,7 @@ fun TripSheetContent(
                         Text(stringResource(Res.string.nav_start), maxLines = 1, modifier = Modifier.padding(start = 6.dp))
                     }
                     OutlinedIconButton(
-                        onClick = {
-                            onSendToMaps()
-                            onSectionSent()
-                        },
+                        onClick = sendToMaps,
                         shape = MaterialTheme.shapes.small,
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                     ) {
@@ -255,10 +256,7 @@ fun TripSheetContent(
                     }
                 } else {
                     Button(
-                        onClick = {
-                            onSendToMaps()
-                            onSectionSent()
-                        },
+                        onClick = sendToMaps,
                         shape = MaterialTheme.shapes.small,
                         modifier = Modifier.weight(1f),
                     ) {
