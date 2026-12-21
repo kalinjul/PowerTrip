@@ -57,13 +57,9 @@ watch the route and its charging stops appear underneath.
 
 Still open:
 
-- **Which map — decided 2026-09-07: Google Maps Compose on Android.** The
-  key exists (`googleMapsApiKey` in `local.properties` → manifest
-  placeholder), and navigation hands off to Google Maps anyway. Without a
-  key the app says so in place of the map instead of showing Google's
-  blank grey. iOS still draws the
-  placeholder; the Maps iOS SDK needs SPM wiring and a key in
-  `Secrets.xcconfig`, and is the next iOS step.
+- **Which map — MapLibre on OpenFreeMap's styles on Android**, no key.
+  Turn-by-turn runs in the app through Ferrostar; the Google Maps hand-off
+  stays beside it. iOS still draws the placeholder.
 - **What the map shows.** Charging stops as markers is obvious. Whether
   the corridor sector, the route line, and the reachability colors
   belong on it is not.
