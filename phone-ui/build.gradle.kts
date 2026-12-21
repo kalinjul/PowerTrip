@@ -54,4 +54,6 @@ dependencies {
     implementation(libs.ferrostar.core)
     implementation(libs.ferrostar.ui.compose)
     implementation(libs.ferrostar.ui.maplibre)
+    // Ferrostar's HTTP client; it only brings it at runtime.
+    implementation(libs.okhttp)
 }

@@ -228,7 +228,7 @@ class PhoneAppFlowTest {
         waitForTrip()
         showTiles()
         val stops = plannedSites()
-        compose.onNodeWithText(compose.string(Res.string.trip_send_maps)).performClick()
+        compose.onNodeWithContentDescription(compose.string(Res.string.trip_send_maps)).performClick()
         nextStartedUrl()
 
         // Sending commits: the page is on top, with the same stops.
@@ -256,7 +256,7 @@ class PhoneAppFlowTest {
         val showOnMap = compose.string(Res.string.active_route_show_on_map)
         searchAndPick()
         waitForTrip()
-        compose.onNodeWithText(compose.string(Res.string.trip_send_maps)).performClick()
+        compose.onNodeWithContentDescription(compose.string(Res.string.trip_send_maps)).performClick()
         nextStartedUrl()
         waitForText(end)
 
@@ -343,7 +343,7 @@ class PhoneAppFlowTest {
         val stops = plannedSites()
         assertTrue("the planner placed no stops", stops.isNotEmpty())
 
-        compose.onNodeWithText(compose.string(Res.string.trip_send_maps)).performClick()
+        compose.onNodeWithContentDescription(compose.string(Res.string.trip_send_maps)).performClick()
 
         val url = nextStartedUrl()
         // Origin stays "my location", the stops ride along as waypoints, München is the destination.
@@ -366,7 +366,7 @@ class PhoneAppFlowTest {
         compose.onNodeWithText(stops[0].operator!!, substring = true).performClick()
         waitForText(compose.string(Res.string.trip_section_hint_second))
         compose.onNodeWithText(stops[1].operator!!, substring = true).performClick()
-        compose.onNodeWithText(compose.string(Res.string.trip_send_maps)).performClick()
+        compose.onNodeWithContentDescription(compose.string(Res.string.trip_send_maps)).performClick()
 
         // From stop 1 to stop 2: the first point becomes a waypoint, the last the destination.
         assertEquals(MapsHandoff.directionsUrl(origin = null, destination = stops[1].position, waypoints = listOf(stops[0].position)), nextStartedUrl())

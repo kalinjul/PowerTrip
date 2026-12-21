@@ -105,6 +105,8 @@ fun PhoneApp(librariesRes: Int) {
     val clock = LocalNow.current
     val navigator = rememberPhoneNavigator()
     var floatingControlsHeight by remember { mutableStateOf(0.dp) }
+    // "Start" commits like sending to Maps does, but lands in our own navigation.
+    var navigateOnCommit by remember { mutableStateOf(false) }
 
 
     fun collapseTripSheet() {
@@ -146,7 +148,10 @@ fun PhoneApp(librariesRes: Int) {
             scope.launch { sheetState.partialExpand() }
         },
         onOpenGarage = { navigator.openFromRoot(Garage) },
-        onCommitted = { navigator.openFromRoot(ActiveRoute) },
+        onCommitted = {
+            navigator.openFromRoot(if (navigateOnCommit) Navigation else ActiveRoute)
+            navigateOnCommit = false
+        },
     )
 
     PhoneAppDrawer(
@@ -169,6 +174,10 @@ fun PhoneApp(librariesRes: Int) {
             // Sending is committing: the plan becomes the active route, whose page is confirmation enough.
             onSendToMaps = { url ->
                 if (openInMaps(url)) tripViewModel.commit()
+            },
+            onStartNavigation = {
+                navigateOnCommit = true
+                tripViewModel.commit()
             },
             floatingControlsHeight = floatingControlsHeight,
             viewModel = tripViewModel,
@@ -206,7 +215,7 @@ fun PhoneApp(librariesRes: Int) {
                     },
                     // A stop opened from the active route, on its page or the map, belongs to the committed plan.
                     tripLineFor = { selected ->
-                        val committed = activeRouteOnMap ?: committedUi.trip?.takeIf { navigator.backStack.lastOrNull() == ActiveRoute }
+                        val committed = activeRouteOnMap ?: committedUi.trip?.takeIf { navigator.onCommittedTripPage }
                         if (committed != null) {
                             committed.plan.stopLine(context, selected, committed.departureTime())
                         } else {
@@ -219,7 +228,7 @@ fun PhoneApp(librariesRes: Int) {
                     onClearTrip = if (activeRouteOnMap != null) activeRouteViewModel::onMapHidden else tripViewModel::clear,
                     // Navigating to one of the plan's stops is committing, as sending the plan is.
                     onOpenMaps = { stop, link ->
-                        val ofPlan = navigator.backStack.lastOrNull() != ActiveRoute &&
+                        val ofPlan = !navigator.onCommittedTripPage &&
                             planned?.plan?.stops?.any { it.site.id == stop.site.id } == true
                         if (openInMaps(link) && ofPlan) tripViewModel.commit()
                     },

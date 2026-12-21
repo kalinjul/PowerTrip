@@ -25,6 +25,9 @@ class PhoneNavigator(val backStack: NavBackStack<NavKey>) {
     /** Nothing but the map: no page. */
     val atRoot: Boolean get() = backStack.size == 1
 
+    /** A stop opened from here belongs to the committed trip, not to a plan on the map. */
+    val onCommittedTripPage: Boolean get() = backStack.lastOrNull().let { it == ActiveRoute || it == Navigation }
+
     /**
      * Whether back is the navigator's to take. With a destination on top it is
      * the `NavDisplay`'s, which needs it to animate its own pop.

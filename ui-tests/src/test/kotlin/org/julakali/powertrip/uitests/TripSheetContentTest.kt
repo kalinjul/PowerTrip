@@ -13,6 +13,8 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import org.junit.Assert.assertFalse
+import org.julakali.powertrip.shared.resources.nav_start
 import androidx.compose.ui.test.performClick
 import org.julakali.powertrip.shared.ui.TripListLayout
 import org.julakali.powertrip.android.phone.SocEditing
@@ -55,6 +57,7 @@ class TripSheetContentTest {
         var editStartSoc = false
         var editArrivalSoc = false
         var sentToMaps = false
+        var startedNavigation = false
         var sectionSent = false
         var toggledSelecting = false
         var startSocTyped: String? = null
@@ -67,6 +70,7 @@ class TripSheetContentTest {
         selection: SectionSelection = SectionSelection(),
         socInput: String? = null,
         arrivalSocInput: String? = null,
+        withNavigation: Boolean = false,
     ): Calls {
         val calls = Calls()
         compose.setThemedContent {
@@ -81,6 +85,7 @@ class TripSheetContentTest {
                     onSectionSent = { calls.sectionSent = true },
                     onOpenStop = { calls.openedStop = it },
                     onSendToMaps = { calls.sentToMaps = true },
+                    onStartNavigation = if (withNavigation) ({ calls.startedNavigation = true }) else null,
                     socEditing = SocEditing(
                         socInput = socInput,
                         arrivalSocInput = arrivalSocInput,
@@ -101,6 +106,22 @@ class TripSheetContentTest {
     }
 
     private val stops get() = Fixtures.plan.stops
+
+    @Test
+    fun `start begins our own navigation and sends nothing to maps`() {
+        val calls = sheet(withNavigation = true)
+        compose.onNodeWithText(compose.string(Res.string.nav_start)).performClick()
+        assertTrue(calls.startedNavigation)
+        assertFalse(calls.sentToMaps)
+    }
+
+    @Test
+    fun `maps stays one tap away beside start`() {
+        val calls = sheet(withNavigation = true)
+        compose.onNodeWithContentDescription(compose.string(Res.string.trip_send_maps)).performClick()
+        assertTrue(calls.sentToMaps)
+        assertFalse(calls.startedNavigation)
+    }
 
     // LIST
 

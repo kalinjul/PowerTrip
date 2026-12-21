@@ -18,6 +18,7 @@ fun sharedUiModule(): Module = module {
     viewModelOf(::PhoneAppViewModel)
     viewModelOf(::TripViewModel)
     viewModelOf(::ActiveRouteViewModel)
+    viewModelOf(::TripNavigationViewModel)
     viewModelOf(::SearchViewModel)
     viewModelOf(::ChargeNowViewModel)
     viewModelOf(::DrawerViewModel)

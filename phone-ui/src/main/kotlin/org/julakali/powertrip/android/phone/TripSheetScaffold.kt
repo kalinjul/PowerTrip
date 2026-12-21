@@ -57,6 +57,7 @@ fun TripSheetScaffold(
     onReplan: () -> Unit,
     onOpenStop: (PlannedStop) -> Unit,
     onSendToMaps: (String) -> Unit,
+    onStartNavigation: () -> Unit,
     /** How far the map's floating buttons reach up from the bottom edge; 0 when none are shown. */
     floatingControlsHeight: Dp,
     viewModel: TripViewModel = koinViewModel(),
@@ -161,6 +162,7 @@ fun TripSheetScaffold(
                                     onSectionSent = viewModel::onSectionSent,
                                     onOpenStop = onOpenStop,
                                     onSendToMaps = { onSendToMaps(trip.mapsUrl) },
+                                    onStartNavigation = onStartNavigation,
                                     socEditing = socEditing,
                                     modifier = Modifier.weight(1f),
                                 )

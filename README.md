@@ -37,7 +37,7 @@ and drive it with Google Maps. Also on Android Auto and CarPlay.
 |---|---|
 | 🔎 **Plan a trip** | Type a destination in the search bar; the route and its charging stops appear in a sheet over the map — arrival charge level, charge window and times per stop. |
 | 🚗 **Your car, your numbers** | A garage of vehicle profiles, picked from the catalog or typed in (battery, consumption, connectors, DC peak power), plus the current charge level. Without them, reachability stays open instead of being guessed. |
-| 🧭 **Navigate with Google Maps** | Send the whole route, one section, or a single stop to Google Maps. The sent trip stays the active route until you end it, and can be re-planned on the way. |
+| 🧭 **Navigate** | Start turn-by-turn navigation along the trip in the app, with the stops one swipe away. Or send the whole route, one section, or a single stop to Google Maps. The trip stays the active route until you end it, and can be re-planned on the way. |
 | 🗺️ **Chargers on the map** | Charging stations around you with live availability, ad-hoc prices and a filter for power, distance and charging networks. |
 | ⚡ **Charge now** | The three best chargers nearby. If none fit, the filter relaxes step by step: power → networks → distance. |
 | 🖥️ **In the car** | Android Auto brings the planned route, destination search, charge now and the charge level onto the car's screen — using the car's own battery reading where the head unit provides one. CarPlay is to follow. |

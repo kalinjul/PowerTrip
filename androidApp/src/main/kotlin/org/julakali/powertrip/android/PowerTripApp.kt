@@ -2,6 +2,7 @@ package org.julakali.powertrip.android
 
 import android.app.Application
 import org.julakali.powertrip.shared.chargeStopsModule
+import org.julakali.powertrip.android.phone.phoneNavigationModule
 import org.julakali.powertrip.shared.ui.sharedUiModule
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.context.startKoin
@@ -18,7 +19,7 @@ class PowerTripApp : Application() {
         PhoneUiVisibility.register(this)
         val koin = startKoin {
             androidContext(this@PowerTripApp)
-            modules(appModule, chargeStopsModule(), sharedUiModule(), carUiModule())
+            modules(appModule, chargeStopsModule(), sharedUiModule(), phoneNavigationModule, carUiModule())
         }.koin
         koin.get<CoroutineScope>(AppScope).launch { koin.get<StartAppInteractor>()() }
     }

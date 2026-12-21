@@ -375,4 +375,10 @@
     <!-- iOS only: wording that differs from Android (CarPlay, no drawer) -->
     <string name="ios_ok">OK</string>
     <string name="ios_done">Done</string>
+    <string name="nav_start">Start</string>
+    <string name="nav_stops">Show the stops</string>
+    <string name="nav_finding_route">Finding the route…</string>
+    <string name="nav_no_route">No route found. Check your connection and try again.</string>
+    <string name="nav_no_position">No position yet. Navigation starts once your location is known.</string>
+    <string name="nav_retry">Try again</string>
 </resources>

@@ -146,11 +146,11 @@ Hand-offs to Google Maps are asserted on the `Intent` Robolectric records:
 the whole trip, a picked section (first stop as waypoint, last as
 destination) and a stop's "Navigation starten" `geo:` URI.
 
-One wart: the Maps SDK's `CameraUpdateFactory` is only initialised by a
-rendering map, which Robolectric has not. The harness installs a no-op
-delegate through the SDK's obfuscated `CameraUpdateFactory.zza`. If a Maps
-SDK update renames that, the PhoneApp flow tests fail at start-up with
-"CameraUpdateFactory is not initialized" — fix the harness, not the app.
+The map itself never renders: MapLibre's native renderer doesn't load under
+Robolectric, so `setThemedContent` provides `LocalMapRendering provides false`
+and a plain backdrop stands in. Turn-by-turn navigation is not driven in
+these tests for the same reason; `NavigationScreenTest` covers the page
+around the map.
 
 ## Not covered, on purpose
 

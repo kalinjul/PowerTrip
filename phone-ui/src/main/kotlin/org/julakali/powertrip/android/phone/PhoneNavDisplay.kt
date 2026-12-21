@@ -146,9 +146,23 @@ fun PhoneNavDisplay(
                             onTripEnded()
                         },
                         onOpenGarage = { navigator.open(Garage) },
+                        onStartNavigation = { navigator.openFromRoot(Navigation) },
                         modifier = Modifier.fillMaxSize().padding(pagePadding),
                     )
                 }
+            }
+
+            entry<Navigation> {
+                NavigationRoute(
+                    onOpenStop = onOpenStop,
+                    onSendToMaps = onSendToMaps,
+                    onEnded = {
+                        navigator.back()
+                        onTripEnded()
+                    },
+                    onOpenGarage = { navigator.open(Garage) },
+                    onClose = navigator::back,
+                )
             }
 
             entry<Legal> {

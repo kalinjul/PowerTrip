@@ -47,6 +47,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedIconButton
+import androidx.compose.material.icons.filled.Navigation
+import org.julakali.powertrip.shared.resources.nav_start
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import org.julakali.powertrip.android.phone.components.AppCard
@@ -166,6 +169,8 @@ fun TripSheetContent(
     departure: LocalTime = LocalNow.current(),
     /** A tap on a destination row that edits no charge level; `null` leaves it inert. */
     onOpenDestination: (() -> Unit)? = null,
+    /** Our own turn-by-turn; with it, sending to Maps steps back to an icon beside it. */
+    onStartNavigation: (() -> Unit)? = null,
 ) {
     val selecting = selection.selecting
     val selectionA = selection.a
@@ -223,24 +228,45 @@ fun TripSheetContent(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).navigationBarsPadding(),
             ) {
-                Button(
-                    onClick = {
-                        onSendToMaps()
-                        onSectionSent()
-                    },
-                    shape = MaterialTheme.shapes.small,
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Icon(
-                        painterResource(R.drawable.ic_near_me),
-                        contentDescription = null,
-                        modifier = Modifier.size(15.dp),
-                    )
-                    Text(
-                        stringResource(Res.string.trip_send_maps),
-                        maxLines = 1,
-                        modifier = Modifier.padding(start = 6.dp),
-                    )
+                if (onStartNavigation != null) {
+                    Button(onClick = onStartNavigation, shape = MaterialTheme.shapes.small, modifier = Modifier.weight(1f)) {
+                        Icon(Icons.Filled.Navigation, contentDescription = null, modifier = Modifier.size(15.dp))
+                        Text(stringResource(Res.string.nav_start), maxLines = 1, modifier = Modifier.padding(start = 6.dp))
+                    }
+                    OutlinedIconButton(
+                        onClick = {
+                            onSendToMaps()
+                            onSectionSent()
+                        },
+                        shape = MaterialTheme.shapes.small,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    ) {
+                        Icon(
+                            painterResource(R.drawable.ic_near_me),
+                            contentDescription = stringResource(Res.string.trip_send_maps),
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                } else {
+                    Button(
+                        onClick = {
+                            onSendToMaps()
+                            onSectionSent()
+                        },
+                        shape = MaterialTheme.shapes.small,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Icon(
+                            painterResource(R.drawable.ic_near_me),
+                            contentDescription = null,
+                            modifier = Modifier.size(15.dp),
+                        )
+                        Text(
+                            stringResource(Res.string.trip_send_maps),
+                            maxLines = 1,
+                            modifier = Modifier.padding(start = 6.dp),
+                        )
+                    }
                 }
                 OutlinedButton(
                     onClick = onToggleSelecting,

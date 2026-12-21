@@ -69,6 +69,8 @@ fun ActiveRouteRoute(
     onEnded: () -> Unit,
     onOpenGarage: () -> Unit,
     modifier: Modifier = Modifier,
+    /** `null` where navigation is already running. */
+    onStartNavigation: (() -> Unit)? = null,
     viewModel: ActiveRouteViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -111,6 +113,7 @@ fun ActiveRouteRoute(
             onSocInputChange = viewModel::onSocInputChanged,
             onSocConfirm = viewModel::onSocConfirmed,
             onSocDismiss = viewModel::onSocEditDismissed,
+            onStartNavigation = onStartNavigation,
             modifier = Modifier.fillMaxSize(),
         )
         AppSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
@@ -144,6 +147,7 @@ fun ActiveRouteScreen(
     onSocInputChange: (String) -> Unit = {},
     onSocConfirm: () -> Unit = {},
     onSocDismiss: () -> Unit = {},
+    onStartNavigation: (() -> Unit)? = null,
 ) {
     val plan = trip.plan
     val departure = trip.departureTime()
@@ -225,6 +229,7 @@ fun ActiveRouteScreen(
             modifier = Modifier.weight(1f),
             departure = departure,
             onOpenDestination = onSendDestinationToMaps,
+            onStartNavigation = onStartNavigation,
         )
     }
 }

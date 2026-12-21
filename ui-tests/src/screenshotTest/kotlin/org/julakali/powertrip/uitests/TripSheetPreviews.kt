@@ -25,7 +25,12 @@ import org.julakali.powertrip.shared.domain.SectionSelection
 import org.julakali.powertrip.shared.domain.TripPlan
 
 @Composable
-private fun Sheet(layout: TripListLayout, selection: SectionSelection = SectionSelection(), plan: TripPlan = SamplePlan) {
+private fun Sheet(
+    layout: TripListLayout,
+    selection: SectionSelection = SectionSelection(),
+    plan: TripPlan = SamplePlan,
+    withNavigation: Boolean = false,
+) {
     SheetBox {
         TripSheetContent(
             plan = plan,
@@ -38,9 +43,16 @@ private fun Sheet(layout: TripListLayout, selection: SectionSelection = SectionS
             onOpenStop = {},
             onSendToMaps = {},
             socEditing = SocEditing(null, null, false, {}, {}, {}, {}, {}, {}, {}, {}),
+            onStartNavigation = if (withNavigation) ({}) else null,
         )
     }
 }
+
+@PreviewTest
+@Preview(name = "trip-sheet-start-light", locale = "de", showBackground = true)
+@Preview(name = "trip-sheet-start-dark", locale = "de", showBackground = true, uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES)
+@Composable
+fun TripSheetWithStart() = Sheet(TripListLayout.LIST, withNavigation = true)
 
 @PreviewTest
 @Preview(locale = "de", showBackground = true)
