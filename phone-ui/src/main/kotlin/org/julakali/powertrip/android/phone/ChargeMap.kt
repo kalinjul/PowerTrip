@@ -54,13 +54,16 @@ import org.maplibre.compose.expressions.dsl.switch
 import org.maplibre.compose.expressions.value.ImageValue
 import org.maplibre.compose.expressions.value.StringValue
 import org.maplibre.compose.expressions.value.SymbolAnchor
+import org.maplibre.compose.layers.Anchor
 import org.maplibre.compose.layers.CircleLayer
+import org.maplibre.compose.layers.FillLayer
 import org.maplibre.compose.layers.LineLayer
 import org.maplibre.compose.layers.SymbolLayer
 import org.maplibre.compose.map.MapOptions
 import org.maplibre.compose.map.MaplibreMap
 import org.maplibre.compose.map.OrnamentOptions
 import org.maplibre.compose.sources.GeoJsonData
+import org.maplibre.compose.sources.getBaseSource
 import org.maplibre.compose.sources.rememberGeoJsonSource
 import org.maplibre.compose.style.BaseStyle
 import org.maplibre.compose.util.ClickResult
@@ -82,6 +85,22 @@ fun mapStyle(): BaseStyle = BaseStyle.Uri(if (isSystemInDarkTheme()) MAP_STYLE_D
 
 private const val MAP_STYLE_LIGHT = "https://tiles.openfreemap.org/styles/liberty"
 private const val MAP_STYLE_DARK = "https://tiles.openfreemap.org/styles/dark"
+
+/** A map to drive by: the light style's extruded buildings give way to the same footprints, flat. */
+@Composable
+@MaplibreComposable
+fun FlatBuildings() {
+    // The dark style has none to replace.
+    if (isSystemInDarkTheme()) return
+    val tiles = getBaseSource(BASE_TILES) ?: return
+    Anchor.Replace(EXTRUDED_BUILDINGS) {
+        FillLayer(id = "buildings-flat", source = tiles, sourceLayer = "building", minZoom = 14f, color = const(BUILDING_COLOR))
+    }
+}
+
+private const val BASE_TILES = "openmaptiles"
+private const val EXTRUDED_BUILDINGS = "building-3d"
+private val BUILDING_COLOR = Color(0xFFDCD9D6)
 
 fun LatLon.toPosition() = Position(longitude = lon, latitude = lat)
 
@@ -221,6 +240,7 @@ fun HomeMap(
         onMapLoadFinished = { mapLoaded = true },
         modifier = modifier.onSizeChanged { mapSize = it },
     ) {
+        FlatBuildings()
         if (route != null) RouteLayers(route, images, onStopTapped)
         if (chargeNow != null && showsCandidates) {
             ChargeNowMarkers(chargeNow, images, onCandidateTapped, onCandidateOpened)

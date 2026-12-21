@@ -104,6 +104,7 @@ fun NavigationRoute(
                 baseStyle = mapStyle(),
                 viewModel = session,
                 onTapExit = onClose,
+                mapContent = { FlatBuildings() },
             )
         },
         stops = { stopsModifier ->
