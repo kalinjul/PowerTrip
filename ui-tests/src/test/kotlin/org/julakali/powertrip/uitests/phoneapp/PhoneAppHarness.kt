@@ -143,6 +143,8 @@ private fun straightLine(from: LatLon, to: LatLon): Route {
 }
 
 private class StraightLineRouteSiteSource(private val sites: List<ChargeSite>) : RouteSiteSource {
+    override suspend fun route(from: LatLon, to: LatLon): Route = straightLine(from, to)
+
     override suspend fun routeWithSites(
         from: LatLon,
         to: LatLon,

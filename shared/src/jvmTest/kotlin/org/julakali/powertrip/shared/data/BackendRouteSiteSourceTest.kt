@@ -90,6 +90,24 @@ class BackendRouteSiteSourceTest {
         """.trimIndent()
 
     @Test
+    fun aPlainRouteAsksForNoChargers() = runBlocking {
+        var sent = ""
+        val source = sourceRespondingWith(response(), onRequest = { sent = (it.body as TextContent).text })
+
+        val route = assertNotNull(source.route(from, to))
+
+        assertEquals(94.2, route.distanceKm)
+        assertEquals(120.0, route.segments.single().ascentM)
+        assertTrue("\"withoutChargers\":true" in sent, sent)
+        assertTrue("bufferKm" !in sent, sent)
+    }
+
+    @Test
+    fun aPlainRouteWithoutARoadIsNone() = runBlocking {
+        assertNull(sourceRespondingWith("", HttpStatusCode.NoContent).route(from, to))
+    }
+
+    @Test
     fun mapsTheRouteAndTheSitesAlongIt() = runBlocking {
         val found = assertNotNull(sourceRespondingWith(response()).query())
 

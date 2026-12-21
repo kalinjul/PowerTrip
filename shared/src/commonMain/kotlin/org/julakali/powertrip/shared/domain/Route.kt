@@ -71,4 +71,7 @@ interface RouteSiteSource {
         networkKeys: Set<String>,
         minPowerKw: Double,
     ): RouteWithSites?
+
+    /** The route alone, to a place that is already chosen. Throws and returns `null` like [routeWithSites]. */
+    suspend fun route(from: LatLon, to: LatLon): Route?
 }

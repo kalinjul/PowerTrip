@@ -37,6 +37,7 @@ import org.julakali.powertrip.shared.domain.usecases.RefreshChargeStopsInteracto
 import org.julakali.powertrip.shared.domain.usecases.LiveConnectorsObserver
 import org.julakali.powertrip.shared.domain.usecases.RefreshChargerAvailabilityInteractor
 import org.julakali.powertrip.shared.domain.usecases.RefreshLiveConnectorsInteractor
+import org.julakali.powertrip.shared.domain.usecases.RouteToChargerInteractor
 import org.julakali.powertrip.shared.domain.usecases.RefreshNetworksInteractor
 import org.julakali.powertrip.shared.domain.usecases.RefreshVehicleCatalogInteractor
 import org.julakali.powertrip.shared.domain.usecases.RefreshMapChargersInteractor
@@ -132,6 +133,7 @@ fun chargeStopsModule(): Module = module {
     factory { RefreshLiveConnectorsInteractor(get()) }
     factory { ChargeNowObserver(get(), get(), get(), get()) }
     factory { RefreshChargeNowInteractor(get(), get(), get()) }
+    factory { RouteToChargerInteractor(get()) }
     factory { DestinationSearchObserver(get(), get()) }
     factory { PlanTripInteractor(get(), get(), get(), get(), get(), get(), get(), get()) }
     factory { UpdateArrivalSocInteractor(get()) }

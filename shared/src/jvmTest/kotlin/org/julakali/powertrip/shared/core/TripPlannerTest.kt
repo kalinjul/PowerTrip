@@ -72,6 +72,8 @@ class TripPlannerTest {
     private fun planner(route: Route?, sites: List<ChargeSite>) = TripPlanner(FakeRouteSiteSource(route, sites))
 
     private fun sourceThrowing(failure: Throwable) = object : RouteSiteSource {
+        override suspend fun route(from: LatLon, to: LatLon): Route? = throw failure
+
         override suspend fun routeWithSites(
             from: LatLon,
             to: LatLon,

@@ -16,6 +16,7 @@ class RefreshMapChargersInteractor : Interactor<Params, Unit>
 class RefreshChargerAvailabilityInteractor : Interactor<Params, Unit>
 class ChargeNowObserver : SubjectInteractor<Params, ChargeNowResult?>    // best 3, nearest first; relax ladder: power → networks → distance
 class RefreshChargeNowInteractor : Interactor<Params, Unit>
+class RouteToChargerInteractor : Interactor<Params, Route?>                // the road to a picked charger, no sites searched
 
 // Trips
 class DestinationSearchObserver : SubjectInteractor<Params, DestinationSearch>

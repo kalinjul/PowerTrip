@@ -24,6 +24,9 @@ import org.julakali.powertrip.shared.domain.SearchArea
 import org.julakali.powertrip.shared.domain.SiteRepository
 import org.julakali.powertrip.shared.domain.usecases.ChargeNowObserver
 import org.julakali.powertrip.shared.domain.usecases.RefreshChargeNowInteractor
+import org.julakali.powertrip.shared.domain.usecases.RouteToChargerInteractor
+import org.julakali.powertrip.shared.domain.Route
+import org.julakali.powertrip.shared.core.FakeRouteSiteSource
 import org.julakali.powertrip.shared.settings.DataStorePreferencesRepository
 import org.julakali.powertrip.shared.settings.InMemoryPreferencesDataStore
 import org.julakali.powertrip.shared.testDispatchers
@@ -84,11 +87,15 @@ class ChargeNowViewModelTest {
         override suspend fun refresh(ids: Collection<String>) { refreshedIds += ids }
     }
 
+    private val road = Route(points = listOf(here, further.position), distanceKm = 4.2, durationMinutes = 6.0)
+    private var routes = FakeRouteSiteSource(road, emptyList())
+
     private fun viewModel() = main.track(
         ChargeNowViewModel(
             feature,
             ChargeNowObserver(repository, statusRepository, preferences, testDispatchers),
             RefreshChargeNowInteractor(repository, statusRepository, preferences),
+            RouteToChargerInteractor(routes),
         ),
     )
 
@@ -123,6 +130,74 @@ class ChargeNowViewModelTest {
         viewModel.onCandidateSelected("further")
 
         assertEquals(2, viewModel.awaitOpen { it.selected?.site?.id == "further" }.selectedRank)
+    }
+
+    @Test
+    fun `picking a station fetches the road to it from where the sheet was opened`() = runBlocking<Unit> {
+        fixes.emit(Fix(here, null, null, 0L))
+        val viewModel = viewModel()
+        viewModel.onSheetOpened()
+        assertEquals(null, viewModel.awaitOpen { it.selected != null }.routeToSelected)
+
+        viewModel.onCandidateSelected("further")
+
+        assertEquals(road, viewModel.awaitOpen { it.routeToSelected != null }.routeToSelected)
+        assertEquals(listOf(here to further.position), routes.plainRoutes)
+    }
+
+    @Test
+    fun `the nearest station is not routed to until the driver picks it`() = runBlocking<Unit> {
+        fixes.emit(Fix(here, null, null, 0L))
+        val viewModel = viewModel()
+
+        viewModel.onSheetOpened()
+        viewModel.awaitOpen { it.selected != null }
+
+        assertEquals(emptyList(), routes.plainRoutes)
+    }
+
+    @Test
+    fun `tapping the picked station again fetches nothing twice`() = runBlocking<Unit> {
+        fixes.emit(Fix(here, null, null, 0L))
+        val viewModel = viewModel()
+        viewModel.onSheetOpened()
+        viewModel.awaitOpen { it.selected != null }
+
+        viewModel.onCandidateSelected("further")
+        viewModel.awaitOpen { it.routeToSelected != null }
+        viewModel.onCandidateSelected("further")
+
+        assertEquals(1, routes.plainRoutes.size)
+        assertEquals(road, viewModel.awaitOpen { it.selected?.site?.id == "further" }.routeToSelected)
+    }
+
+    @Test
+    fun `a station no road leads to stays without one`() = runBlocking<Unit> {
+        routes = FakeRouteSiteSource(null, emptyList())
+        fixes.emit(Fix(here, null, null, 0L))
+        val viewModel = viewModel()
+        viewModel.onSheetOpened()
+        viewModel.awaitOpen { it.selected != null }
+
+        viewModel.onCandidateSelected("further")
+
+        assertEquals(null, viewModel.awaitOpen { it.selected?.site?.id == "further" }.routeToSelected)
+        assertEquals(1, routes.plainRoutes.size)
+    }
+
+    @Test
+    fun `reopening the sheet forgets the road of the last pick`() = runBlocking<Unit> {
+        fixes.emit(Fix(here, null, null, 0L))
+        val viewModel = viewModel()
+        viewModel.onSheetOpened()
+        viewModel.awaitOpen { it.selected != null }
+        viewModel.onCandidateSelected("further")
+        viewModel.awaitOpen { it.routeToSelected != null }
+
+        viewModel.onSheetClosed()
+        viewModel.onSheetOpened()
+
+        assertEquals(null, viewModel.awaitOpen { it.selected != null }.routeToSelected)
     }
 
     @Test

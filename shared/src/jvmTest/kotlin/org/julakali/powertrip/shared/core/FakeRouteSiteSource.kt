@@ -16,6 +16,12 @@ class FakeRouteSiteSource(
     data class Request(val bufferKm: Double, val networkKeys: Set<String>, val minPowerKw: Double)
 
     val requests = mutableListOf<Request>()
+    val plainRoutes = mutableListOf<Pair<LatLon, LatLon>>()
+
+    override suspend fun route(from: LatLon, to: LatLon): Route? {
+        plainRoutes += from to to
+        return route
+    }
 
     override suspend fun routeWithSites(
         from: LatLon,

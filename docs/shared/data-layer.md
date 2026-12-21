@@ -35,6 +35,7 @@ interface SoCSource { val kind: SoCSourceKind; val energy: Flow<EnergyState?> }
 // stored, so every plan needs a connection.
 interface RouteSiteSource {
     suspend fun routeWithSites(from: LatLon, to: LatLon, bufferKm: Double, networkKeys: Set<String>, minPowerKw: Double): RouteWithSites?
+    suspend fun route(from: LatLon, to: LatLon): Route?
 }
 interface Geocoder    { suspend fun search(query: String, near: LatLon?, limit: Int): List<Place> }
 // The platform's own geocoder (Android Geocoder, CLGeocoder). Planning asks it
