@@ -21,6 +21,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,7 +47,9 @@ import org.julakali.powertrip.shared.ui.ChargeNowSheetUiState
 import com.stadiamaps.ferrostar.core.NavigationViewModel
 import com.stadiamaps.ferrostar.maplibreui.runtime.NavigationCameraMode
 import com.stadiamaps.ferrostar.maplibreui.runtime.NavigationMapState
+import com.stadiamaps.ferrostar.maplibreui.runtime.navigationCameraOptions
 import com.stadiamaps.ferrostar.maplibreui.runtime.rememberNavigationMapState
+import kotlin.time.Duration.Companion.milliseconds
 import com.stadiamaps.ferrostar.maplibreui.views.DynamicallyOrientingNavigationView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.maplibre.compose.camera.CameraPosition
@@ -102,6 +106,7 @@ fun FlatBuildings() {
     }
 }
 
+private val GLIDE_INTO_DRIVE = 1200.milliseconds
 private const val BASE_TILES = "openmaptiles"
 private const val EXTRUDED_BUILDINGS = "building-3d"
 private val BUILDING_COLOR = Color(0xFFDCD9D6)
@@ -147,6 +152,14 @@ class HomeCamera internal constructor(internal val map: NavigationMapState) {
         state.animateTo(state.position.copy(bearing = 0.0, tilt = 0.0))
     }
 
+    internal suspend fun easeIntoFollowing(from: CameraPosition) {
+        map.cameraMode = NavigationCameraMode.FREE
+        state.position = from
+        // Ferrostar has to see the free camera once before following is back on.
+        repeat(2) { withFrameNanos { } }
+        map.cameraMode = NavigationCameraMode.FOLLOW_USER_WITH_BEARING
+    }
+
     /** Back to the driver's hands after a drive: no following, flat and north up. */
     internal suspend fun release() {
         map.cameraMode = NavigationCameraMode.FREE
@@ -182,6 +195,8 @@ fun HomeMap(
     bottomInset: Dp,
     camera: HomeCamera,
     navigation: NavigationViewModel,
+    /** The driver started a drive; guidance follows once the route is there. */
+    driving: Boolean,
     /** Ferrostar's own end button. */
     onEndDriving: () -> Unit,
     onViewportChanged: (BoundingBox?) -> Unit,
@@ -205,11 +220,29 @@ fun HomeMap(
     val mapLoaded = cameraState.projection != null
 
     val navigationState by navigation.navigationUiState.collectAsStateWithLifecycle()
-    val driving = navigationState.isNavigating()
-    var wasDriving by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(driving) {
-        if (wasDriving && !driving) camera.release()
-        wasDriving = driving
+    val guiding = navigationState.isNavigating()
+
+    // Ferrostar jumps to its following camera when guidance begins, unless it
+    // comes from a free camera it already had a position for: then it animates.
+    // So the jump is taken back and following switched on again a moment later.
+    val beforeFollowing = remember { arrayOfNulls<CameraPosition>(1) }
+    LaunchedEffect(camera) {
+        snapshotFlow { cameraState.position }.collect { if (!camera.map.isTrackingUser) beforeFollowing[0] = it }
+    }
+    var wasGuiding by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(guiding) {
+        if (wasGuiding && !guiding) camera.release()
+        if (guiding && !wasGuiding) beforeFollowing[0]?.let { camera.easeIntoFollowing(from = it) }
+        wasGuiding = guiding
+    }
+
+    // Ferrostar jumps to its following camera when guidance begins. Gliding
+    // there while the route is on its way leaves it nothing to jump.
+    val following = navigationCameraOptions()
+    LaunchedEffect(driving, guiding, mapLoaded) {
+        if (!driving || guiding || !mapLoaded) return@LaunchedEffect
+        val from = position ?: return@LaunchedEffect
+        cameraState.animateTo(following.navigatingUser(from.toPosition()), duration = GLIDE_INTO_DRIVE)
     }
 
     // Load once the camera settles. Also fires for the initial position.
@@ -268,7 +301,7 @@ fun HomeMap(
         // The compass and scale bar would sit under the search bar; ours replace them.
         mapOptions = MapOptions(ornamentOptions = OrnamentOptions(isCompassEnabled = false, isScaleBarEnabled = false)),
         // Above the trip sheet while browsing; during a drive Ferrostar clears its own cards.
-        ornamentPadding = if (driving) null else PaddingValues(bottom = bottomInset),
+        ornamentPadding = if (guiding) null else PaddingValues(bottom = bottomInset),
         onTapExit = onEndDriving,
     ) {
         FlatBuildings()
@@ -279,7 +312,7 @@ fun HomeMap(
             ChargerLayers(chargers, images, onChargerTapped)
         }
         // A drive brings Ferrostar's own arrow.
-        if (!driving) position?.let { LocationDot(it) }
+        if (!guiding) position?.let { LocationDot(it) }
     }
 }
 
