@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
+import org.julakali.powertrip.shared.BackendConfig
 import org.julakali.powertrip.shared.currentLanguageTag
 import org.julakali.powertrip.shared.data.FusedLocationSource
 import org.julakali.powertrip.shared.domain.AppCoroutineDispatchers
@@ -39,13 +40,15 @@ import uniffi.ferrostar.stepAdvanceDistanceEntryAndExit
 import uniffi.ferrostar.stepAdvanceDistanceToEndOfStep
 import java.time.Duration
 
-/**
- * TEMPORARY: turn-by-turn routes come from FOSSGIS's public Valhalla, a
- * third-party fair-use server, because the backend's /v1/route carries no turn
- * instructions. It gets the driver's position and the trip's stops.
- */
-// TODO route through the PowerTrip backend once it passes Valhalla's response on
-const val PUBLIC_VALHALLA_ROUTE_URL = "https://valhalla1.openstreetmap.de/route"
+fun navigationRouteUrl(backend: BackendConfig) = backend.baseUrl.trimEnd('/') + "/v1/navigation/route"
+
+/** Ferrostar builds the route request itself, so the backend's token rides along here. */
+fun navigationHttpClient(backend: BackendConfig): OkHttpClient = OkHttpClient.Builder()
+    .callTimeout(Duration.ofSeconds(15))
+    .addInterceptor { chain ->
+        chain.proceed(chain.request().newBuilder().header("Authorization", "Bearer ${backend.token}").build())
+    }
+    .build()
 
 private class LocationSourceProvider(private val locations: LocationSource) : NavigationLocationProviding {
 
@@ -133,10 +136,15 @@ class NavigationSessionViewModel(
 }
 
 // Ferrostar's view model reads the observer when it is built, so it is set here.
-private fun ferrostarCore(locationProvider: NavigationLocationProviding, http: OkHttpClient, speech: AndroidTtsObserver) = FerrostarCore(
-    wellKnownRouteProvider = WellKnownRouteProvider.Valhalla(PUBLIC_VALHALLA_ROUTE_URL, "auto")
+private fun ferrostarCore(
+    locationProvider: NavigationLocationProviding,
+    backend: BackendConfig,
+    speech: AndroidTtsObserver,
+) = FerrostarCore(
+    // The backend picks the costing; Ferrostar just has to name one.
+    wellKnownRouteProvider = WellKnownRouteProvider.Valhalla(navigationRouteUrl(backend), "auto")
         .withJsonOptions(mapOf("units" to "kilometers", "language" to currentLanguageTag().substringBefore('-'))),
-    httpClient = http.toOkHttpClientProvider(),
+    httpClient = navigationHttpClient(backend).toOkHttpClientProvider(),
     locationProvider = locationProvider,
     navigationControllerConfig = NavigationControllerConfig(
         WaypointAdvanceMode.WaypointWithinRange(100.0),
@@ -154,7 +162,6 @@ val phoneNavigationModule = module {
     single<LocationSource>(NavigationLocation) {
         FusedLocationSource(androidContext(), intervalMillis = NAVIGATION_FIX_INTERVAL_MILLIS, minDistanceMeters = 0f)
     }
-    single { OkHttpClient.Builder().callTimeout(Duration.ofSeconds(15)).build() }
     viewModel {
         val locations = get<LocationSource>(NavigationLocation)
         val speech = AndroidTtsObserver(androidContext())

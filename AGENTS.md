@@ -280,13 +280,10 @@ The rules that hold everywhere:
   (`NavigationSession.kt`, `FerrostarNavigation.kt`, `DrivingOverlay.kt`). What it navigates comes
   from the shared `TripNavigationViewModel`: the committed trip's charging
   stops, then the destination.
-- **TEMPORARY third-party server.** Ferrostar fetches its routes from
-  FOSSGIS's public Valhalla (`PUBLIC_VALHALLA_ROUTE_URL`), not from the
-  PowerTrip backend, because `/v1/route` carries no turn instructions. It is
-  the one routing request that bypasses the backend, and it hands that
-  server the driver's position and the trip's stops. Don't build on it: the
-  replacement is a backend endpoint that passes Valhalla's response through,
-  and then only that constant's use changes.
+- **Ferrostar's routes come from the PowerTrip backend**
+  (`POST /v1/navigation/route`, Valhalla's answer passed through). Ferrostar
+  builds that request itself, so it has its own OkHttp client carrying the
+  token (`navigationHttpClient`). No routing request goes to a third party.
 - MapLibre's native renderer doesn't load under Robolectric or in previews.
   Tests provide `LocalMapRendering provides false` (`setThemedContent` does);
   a plain backdrop stands in for the map.
