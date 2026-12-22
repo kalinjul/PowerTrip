@@ -20,7 +20,7 @@ PowerTrip/
     ├── HomeContent.swift          map screen: top bar, pills, mode glow, hints (map is a slot)
     ├── HomeSearch.swift           search bar, destination header, results
     ├── ChargerMapView.swift       MapKit: charger markers, or the planned route and its stops
-    ├── TripSheet.swift            trip sheet: stop rail, tiles, section picking, unreachable trip
+    ├── TripSheet.swift            trip sheet: stop rail, section picking, unreachable trip
     ├── ActiveRouteView.swift      the committed trip's page
     ├── StopDetailSheet.swift      a charger's details
     ├── ChargeNowSheet.swift       Jetzt laden

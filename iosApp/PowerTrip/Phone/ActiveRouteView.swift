@@ -21,7 +21,6 @@ struct ActiveRouteView: View {
                     PlanBody(
                         plan: trip.plan,
                         startSocPercent: trip.startSocPercent?.doubleValue,
-                        layout: .list,
                         now: now,
                         actions: actions
                     )

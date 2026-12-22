@@ -120,7 +120,7 @@ class PhoneViewModels(private val feature: ChargeStopsFeature) {
     private val session = koin.phoneSession(feature)
     private val host = ViewModelHost()
 
-    fun phoneApp(): PhoneAppViewModel = host.get { session.get<PhoneAppViewModel> { parametersOf(SavedStateHandle()) } }
+    fun phoneApp(): PhoneAppViewModel = host.get { session.get<PhoneAppViewModel>() }
 
     fun home(): HomeViewModel = host.get { session.get<HomeViewModel>() }
 

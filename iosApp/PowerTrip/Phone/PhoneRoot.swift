@@ -146,7 +146,7 @@ struct PhoneRoot: View {
                 alert: $alert
             ))
             .sheet(isPresented: .constant(sheetShown)) {
-                tripSheet(trip, layout: app.tripLayout, committed: committed)
+                tripSheet(trip, committed: committed)
             }
             .onChange(of: app.hasLocationPermission?.boolValue, initial: true) { _, granted in
                 if granted == true { session.home.onLocationPermissionGranted() }
@@ -174,21 +174,16 @@ struct PhoneRoot: View {
 
     // MARK: Trip sheet
 
-    private func tripSheet(_ trip: TripUiState, layout: TripListLayout, committed: ActiveRouteUiState) -> some View {
+    private func tripSheet(_ trip: TripUiState, committed: ActiveRouteUiState) -> some View {
         let model = session.trip
-        let expandable = layout == .list && trip is TripUiStatePlanned
+        let expandable = trip is TripUiStatePlanned
         return Group {
             if let sheet = trip as? TripUiStateSheet {
                 TripSheetContent(
                     trip: sheet,
-                    layout: layout,
                     now: Date(),
                     actions: TripActions(
                         replan: { model.onReplanRequested() },
-                        layoutToggled: {
-                            tripDetent = TripSheetDetents.peek
-                            session.phoneApp.onTripLayoutChanged(layout: layout == .tiles ? .list : .tiles)
-                        },
                         stopOpened: { session.home.onSiteSelected(site: $0.site) },
                         sentToMaps: {
                             guard let planned = sheet as? TripUiStatePlanned else { return }

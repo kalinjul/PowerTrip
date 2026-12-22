@@ -9,13 +9,11 @@ final class TripSnapshotTests: XCTestCase {
 
     private func sheet(
         _ trip: TripUiStateSheet,
-        layout: TripListLayout = .list,
         height: CGFloat = 520,
         startEditable: Bool = false
     ) -> some View {
         TripSheetContent(
             trip: trip,
-            layout: layout,
             now: Fixtures.now,
             actions: TripActions(startSocEdit: {}, startEdit: startEditable ? {} : nil, arrivalSocEdit: {})
         )
@@ -43,10 +41,6 @@ final class TripSnapshotTests: XCTestCase {
     func testNoChargerInReachPickedStart() {
         let trip = Fixtures.unreachable(UnreachableTripNoCharger(afterKm: 0), start: Fixtures.hotel)
         assertLightAndDark(sheet(trip, height: 290, startEditable: true), named: "trip")
-    }
-
-    func testTiles() {
-        assertLightAndDark(sheet(Fixtures.planned(), layout: .tiles, height: 290), named: "trip")
     }
 
     func testNoChargerInReach() {

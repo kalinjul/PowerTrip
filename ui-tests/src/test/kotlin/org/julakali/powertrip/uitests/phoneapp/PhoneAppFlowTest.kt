@@ -34,6 +34,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import org.julakali.powertrip.android.phone.PhoneApp
 import org.julakali.powertrip.uitests.setThemedContent
 import org.julakali.powertrip.uitests.string
@@ -75,12 +77,10 @@ import org.julakali.powertrip.shared.resources.home_trip_clear
 import org.julakali.powertrip.shared.resources.phone_detail_navigate
 import org.julakali.powertrip.shared.resources.plan_vehicle_missing
 import org.julakali.powertrip.shared.resources.plan_vehicle_missing_action
-import org.julakali.powertrip.shared.resources.trip_layout_list
-import org.julakali.powertrip.shared.resources.trip_layout_tiles
 import org.julakali.powertrip.shared.resources.vehicle_remove
 import org.julakali.powertrip.shared.resources.vehicle_remove_confirm
 import org.julakali.powertrip.uitests.textsMatching
-import org.julakali.powertrip.shared.resources.trip_tile_charge
+import org.julakali.powertrip.shared.resources.trip_replan
 
 /** The phone app end to end, on the faked graph of [PhoneAppHarness]. */
 @RunWith(RobolectricTestRunner::class)
@@ -236,21 +236,6 @@ class PhoneAppFlowTest {
     }
 
     @Test
-    fun `the layout toggle hides the drag handle in tiles`() {
-        launch()
-        searchAndPick()
-        waitForTrip()
-
-        compose.onNodeWithContentDescription(compose.string(Res.string.trip_layout_tiles)).performClick()
-        compose.waitUntil(WAIT_MILLIS) { compose.textsMatching(Res.string.trip_tile_charge, 2).isNotEmpty() }
-        compose.onNodeWithContentDescription(compose.string(Res.string.trip_layout_list)).assertIsDisplayed()
-
-        compose.onNodeWithContentDescription(compose.string(Res.string.trip_layout_list)).performClick()
-        compose.waitUntil(WAIT_MILLIS) { compose.textsMatching(Res.string.trip_tile_charge, 2).isEmpty() }
-        compose.onNodeWithContentDescription(compose.string(Res.string.trip_layout_tiles)).assertIsDisplayed()
-    }
-
-    @Test
     fun `active route is dimmed without a trip, and shows one under way until it is ended`() {
         launch()
         val pill = compose.string(Res.string.home_pill_active_route)
@@ -258,7 +243,7 @@ class PhoneAppFlowTest {
 
         searchAndPick()
         waitForTrip()
-        showTiles()
+        expandTrip()
         val stops = plannedSites()
         underWayWithoutGuidance()
         compose.onNodeWithText(pill).assertIsEnabled().performClick()
@@ -424,12 +409,12 @@ class PhoneAppFlowTest {
         compose.onNodeWithText("München", substring = true).assertIsDisplayed()
     }
 
-    /** Tiles keep the action row inside the peek, so it can be tapped without expanding the sheet. */
-    private fun showTiles() {
-        compose.onNodeWithContentDescription(compose.string(Res.string.trip_layout_tiles)).performClick()
-        // Waits for the tiles themselves, not just the toggle's new label.
-        compose.waitUntil(WAIT_MILLIS) { compose.textsMatching(Res.string.trip_tile_charge, 2).isNotEmpty() }
-        compose.onNodeWithContentDescription(compose.string(Res.string.trip_layout_list)).assertIsDisplayed()
+    /** The peek shows only the first rows; the rest of the stops need the sheet pulled up. */
+    private fun expandTrip() {
+        compose.onNodeWithText(compose.string(Res.string.trip_replan)).performTouchInput {
+            swipeUp(startY = centerY, endY = centerY - 2000f)
+        }
+        compose.waitForIdle()
     }
 
     /** A trip the app was closed on: still active, nobody guiding. */
@@ -447,7 +432,7 @@ class PhoneAppFlowTest {
         launch()
         searchAndPick()
         waitForTrip()
-        showTiles()
+        expandTrip()
         val stop = plannedSites().first()
 
         compose.onNodeWithText(stop.operator!!, substring = true).performClick()
@@ -465,7 +450,7 @@ class PhoneAppFlowTest {
         launch()
         searchAndPick()
         waitForTrip()
-        showTiles()
+        expandTrip()
         val stop = plannedSites().first()
 
         compose.onNodeWithText(stop.operator!!, substring = true).performClick()
@@ -474,7 +459,8 @@ class PhoneAppFlowTest {
         pressBack()
 
         waitForTextGone(compose.string(Res.string.phone_detail_navigate))
-        compose.onNodeWithText("München", substring = true).assertIsDisplayed()
+        // The header and, with the sheet pulled up, the destination row.
+        compose.onAllNodesWithText("München", substring = true).onFirst().assertIsDisplayed()
         compose.onNodeWithText(stop.operator!!, substring = true).assertIsDisplayed()
     }
 

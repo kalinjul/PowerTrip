@@ -17,7 +17,6 @@ import androidx.compose.ui.test.onNodeWithText
 import org.junit.Assert.assertFalse
 import org.julakali.powertrip.shared.resources.nav_start
 import androidx.compose.ui.test.performClick
-import org.julakali.powertrip.shared.ui.TripListLayout
 import org.julakali.powertrip.android.phone.SocEditing
 import org.julakali.powertrip.android.phone.TripSheetContent
 import org.julakali.powertrip.android.phone.etaText
@@ -44,7 +43,6 @@ import org.julakali.powertrip.shared.resources.trip_start
 import org.julakali.powertrip.shared.resources.trip_start_distance
 import org.julakali.powertrip.shared.resources.trip_start_edit
 import org.julakali.powertrip.shared.resources.trip_temperature
-import org.julakali.powertrip.shared.resources.trip_tile_arrival
 
 /** Tall and wide enough that every row and tile is on screen. */
 @RunWith(RobolectricTestRunner::class)
@@ -65,7 +63,6 @@ class TripSheetContentTest {
 
     private fun sheet(
         plan: TripPlan = Fixtures.plan,
-        layout: TripListLayout = TripListLayout.LIST,
         socInput: String? = null,
         arrivalSocInput: String? = null,
         withNavigation: Boolean = false,
@@ -79,7 +76,6 @@ class TripSheetContentTest {
                 TripSheetContent(
                     plan = plan,
                     startSocPercent = 26.0,
-                    layout = layout,
                     onOpenStop = { calls.openedStop = it },
                     onStartNavigation = if (withNavigation) ({ calls.startedNavigation = true }) else null,
                     socEditing = SocEditing(
@@ -276,31 +272,5 @@ class TripSheetContentTest {
         compose.onNodeWithText(compose.string(Res.string.garage_percent, 30)).performClick()
 
         assertEquals("30", calls.arrivalSocTyped)
-    }
-
-    // TILES
-
-    @Test
-    fun `tiles show operator and arrival`() {
-        sheet(layout = TripListLayout.TILES)
-        stops.forEach { stop ->
-            compose.onNodeWithText(stop.site.operator!!).assertIsDisplayed()
-            compose.onNodeWithText(
-                compose.string(Res.string.trip_tile_arrival, etaText(compose.activity, stop.arrivalMinutesFromStart, Fixtures.now)),
-            ).assertIsDisplayed()
-        }
-    }
-
-    @Test
-    fun `tapping a tile opens the stop`() {
-        val calls = sheet(layout = TripListLayout.TILES)
-        compose.onNodeWithText("Aral pulse").performClick()
-        assertEquals(stops[2], calls.openedStop)
-    }
-
-    @Test
-    fun `tiles keep the start button`() {
-        sheet(layout = TripListLayout.TILES, withNavigation = true)
-        compose.onNodeWithText(compose.string(Res.string.nav_start)).assertIsDisplayed()
     }
 }

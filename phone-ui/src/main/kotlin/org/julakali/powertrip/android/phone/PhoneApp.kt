@@ -191,10 +191,8 @@ fun PhoneApp(librariesRes: Int) {
     ) {
         TripSheetScaffold(
             trip = sheet,
-            layout = phoneAppUi.tripLayout,
             sheetState = sheetState,
             snackbar = snackbar,
-            onLayoutChanged = phoneAppViewModel::onTripLayoutChanged,
             // Same destination, today's settings; the charge level is asked for unless the car reports it.
             onReplan = tripViewModel::onReplanRequested,
             onOpenStop = { stop -> homeViewModel.onSiteSelected(stop.site) },
