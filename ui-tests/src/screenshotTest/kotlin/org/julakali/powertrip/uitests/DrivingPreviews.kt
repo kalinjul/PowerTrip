@@ -12,6 +12,7 @@ import com.android.tools.screenshot.PreviewTest
 import org.julakali.powertrip.android.phone.DrivingOverlay
 import org.julakali.powertrip.android.phone.DriveBar
 import org.julakali.powertrip.android.phone.NavigationSessionState
+import org.julakali.powertrip.android.phone.TripEnd
 import org.julakali.powertrip.shared.domain.LatLon
 import org.julakali.powertrip.shared.ui.NavigationArrival
 import org.julakali.powertrip.shared.ui.StopReached
@@ -67,6 +68,23 @@ private fun Bar(next: NavigationArrival) {
 fun NavigationNextStopPreview() = Bar(NavigationArrival(stopIndex = 1, name = "EnBW", place = "Barsbüttel", minutesFromStart = 4.0, socPercent = 39.0))
 
 @PreviewTest
+@Preview(name = "navigation-trip-end-light", locale = "de", showBackground = true)
+@Preview(name = "navigation-trip-end-dark", locale = "de", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+fun NavigationTripEndPreview() {
+    PreviewScaffold {
+        DriveBar(
+            NavigationArrival(stopIndex = 2, name = "EnBW", place = "Bad Segeberg", minutesFromStart = 4.0, socPercent = 21.0),
+            arrivalTime = "18:39",
+            onShowStops = {},
+            onEnd = {},
+            modifier = Modifier.width(400.dp),
+            tripEnd = TripEnd("Kopenhagen", arrivalTime = "23:20", kmLeft = 344),
+        )
+    }
+}
+
+@PreviewTest
 @Preview(name = "navigation-last-leg-light", locale = "de", showBackground = true)
 @Preview(name = "navigation-last-leg-dark", locale = "de", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
@@ -103,7 +121,7 @@ fun NavigationChargerFirstPreview() {
             onShowStops = {},
             onEnd = {},
             modifier = Modifier.width(400.dp),
-            tripBehindTo = "Kiel",
+            tripEnd = TripEnd("Kiel", arrivalTime = null, kmLeft = 87, afterPickedCharger = true),
         )
     }
 }

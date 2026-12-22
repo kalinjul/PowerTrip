@@ -208,7 +208,7 @@ fun HomeMap(
     /** The end button of [driveBar]. */
     onEndDriving: () -> Unit,
     /** Sits under the map while guidance runs. */
-    driveBar: @Composable (onEnd: () -> Unit, modifier: Modifier) -> Unit,
+    driveBar: @Composable (metersLeft: Double?, onEnd: () -> Unit, modifier: Modifier) -> Unit,
     onViewportChanged: (BoundingBox?) -> Unit,
     onChargerTapped: (MapCharger) -> Unit,
     /** A numbered route marker, by its 1-based index. */
@@ -290,7 +290,7 @@ fun HomeMap(
     val puckStyle = navigationPuckStyle()
     val routeLine = navigationRouteLine()
     val currentDriveBar by rememberUpdatedState(driveBar)
-    val components = remember { navigationComponents { onEnd, modifier -> currentDriveBar(onEnd, modifier) } }
+    val components = remember { navigationComponents { metersLeft, onEnd, modifier -> currentDriveBar(metersLeft, onEnd, modifier) } }
     // Ferrostar only lets go of following on a gesture; a moved overview is none any more either.
     LaunchedEffect(camera) {
         snapshotFlow { cameraState.moveReason }.collect { reason ->

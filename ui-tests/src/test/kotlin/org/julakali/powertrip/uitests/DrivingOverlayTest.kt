@@ -11,9 +11,14 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.geometry.Offset
 import org.julakali.powertrip.android.phone.DrivingOverlay
 import org.julakali.powertrip.android.phone.DriveBar
 import org.julakali.powertrip.android.phone.NavigationSessionState
+import org.julakali.powertrip.android.phone.TripEnd
 import org.julakali.powertrip.shared.domain.LatLon
 import org.julakali.powertrip.shared.resources.Res
 import org.julakali.powertrip.shared.resources.home_pill_charge_now
@@ -110,6 +115,16 @@ class DrivingOverlayTest {
     }
 
     @Test
+    fun `the bar says where the trip ends, when, and how far that still is`() {
+        compose.setThemedContent {
+            DriveBar(nextStop, arrivalTime = "10:47", onShowStops = {}, onEnd = {}, tripEnd = TripEnd("Kiel", arrivalTime = "12:31", kmLeft = 87))
+        }
+        compose.onNodeWithText("Kiel").assertIsDisplayed()
+        compose.onNodeWithText("12:31").assertIsDisplayed()
+        compose.onNodeWithText("87 km").assertIsDisplayed()
+    }
+
+    @Test
     fun `the bar's button ends the drive and the bar itself opens the stops`() {
         var ended = 0
         var opened = 0
@@ -118,6 +133,18 @@ class DrivingOverlayTest {
         assertEquals(1 to 0, ended to opened)
         compose.onNodeWithText("EnBW").performClick()
         assertEquals(1 to 1, ended to opened)
+    }
+
+    @Test
+    fun `a tap just above the bar's button still ends the drive`() {
+        var ended = 0
+        var opened = 0
+        compose.setThemedContent { DriveBar(nextStop, arrivalTime = "10:47", onShowStops = { opened++ }, onEnd = { ended++ }) }
+        val button = compose.onNodeWithContentDescription(compose.string(Res.string.active_route_end)).fetchSemanticsNode().boundsInRoot
+        val bar = compose.onNodeWithText("EnBW").fetchSemanticsNode().boundsInRoot
+        compose.onRoot().performTouchInput { click(Offset(button.center.x, bar.top + 2f)) }
+        compose.onRoot().performTouchInput { click(Offset(bar.right - 2f, bar.center.y)) }
+        assertEquals(2 to 0, ended to opened)
     }
 
     private val reached = StopReached(
@@ -140,10 +167,11 @@ class DrivingOverlayTest {
                 onShowStops = {},
                 onEnd = {},
                 endLabel = Res.string.nav_drop_charger,
-                tripBehindTo = "Kiel",
+                tripEnd = TripEnd("Kiel", arrivalTime = null, kmLeft = 87, afterPickedCharger = true),
             )
         }
         compose.onNodeWithText(compose.string(Res.string.nav_then_to, "Kiel")).assertIsDisplayed()
+        compose.onNodeWithText("87 km").assertIsDisplayed()
         compose.onNodeWithContentDescription(compose.string(Res.string.nav_drop_charger)).assertIsDisplayed()
     }
 
