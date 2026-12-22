@@ -136,6 +136,6 @@ extension Fixtures {
     }
 
     static func candidate(_ site: ChargeSite, km: Double) -> ChargeNowCandidate {
-        ChargeNowCandidate(site: site, distanceKm: km, maxPowerKw: site.connectors.first?.maxPowerKw ?? 0)
+        ChargeNowCandidate(site: site, distanceKm: km, maxPowerKw: site.connectors.first?.maxPowerKw ?? 0, availability: nil)
     }
 }

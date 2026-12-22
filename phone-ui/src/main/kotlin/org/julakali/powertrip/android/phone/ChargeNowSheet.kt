@@ -41,6 +41,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -65,6 +66,10 @@ import org.julakali.powertrip.shared.resources.Res
 import org.julakali.powertrip.shared.resources.cn_close
 import org.julakali.powertrip.shared.resources.cn_distance_power
 import org.julakali.powertrip.shared.resources.cn_empty
+import org.julakali.powertrip.shared.resources.cn_empty_route
+import org.julakali.powertrip.shared.resources.cn_subtitle_route
+import org.julakali.powertrip.shared.resources.cn_more_route
+import org.julakali.powertrip.shared.resources.fmt_available_of
 import org.julakali.powertrip.shared.resources.cn_more
 import org.julakali.powertrip.shared.resources.cn_navigate
 import org.julakali.powertrip.shared.resources.cn_relaxed
@@ -130,6 +135,7 @@ fun ChargeNowSheetScaffold(
             val state = open ?: lastOpen ?: return@BottomSheetScaffold
             ChargeNowSheetContent(
                 uiState = state.content,
+                alongRoute = state.alongRoute,
                 selectedSiteId = state.selected?.site?.id,
                 onNavigate = onNavigate,
                 onOpen = onOpen,
@@ -152,6 +158,8 @@ fun ChargeNowSheetContent(
     onOpen: (ChargeNowCandidate) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    /** The list is what lies ahead on the trip, not what is around. */
+    alongRoute: Boolean = false,
 ) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -184,16 +192,22 @@ fun ChargeNowSheetContent(
 
             is ChargeNowUiState.Ready -> {
                 val result = uiState.result
-                if (result.candidates.isEmpty()) {
+                if (result.isEmpty) {
                     Text(
-                        stringResource(Res.string.cn_empty),
+                        stringResource(if (alongRoute) Res.string.cn_empty_route else Res.string.cn_empty),
                         modifier = Modifier.navigationBarsPadding().padding(bottom = 24.dp),
                     )
                     return@Column
                 }
                 // Relaxed filters are context, not an error: same line, same tone.
                 Text(
-                    stringResource(if (result.relaxed.isEmpty()) Res.string.cn_subtitle else Res.string.cn_relaxed),
+                    stringResource(
+                        when {
+                            result.relaxed.isNotEmpty() -> Res.string.cn_relaxed
+                            alongRoute -> Res.string.cn_subtitle_route
+                            else -> Res.string.cn_subtitle
+                        },
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -213,7 +227,7 @@ fun ChargeNowSheetContent(
                         ChargeNowCard(index + 1, candidate, candidate.site.id == selectedSiteId, onNavigate, onOpen)
                     }
                     if (result.more.isNotEmpty()) {
-                        item { SectionLabel(stringResource(Res.string.cn_more), modifier = Modifier.padding(top = 8.dp)) }
+                        item { SectionLabel(stringResource(if (alongRoute) Res.string.cn_more_route else Res.string.cn_more), modifier = Modifier.padding(top = 8.dp)) }
                         itemsIndexed(result.more, key = { _, c -> "more-${c.site.id}" }) { index, candidate ->
                             ChargeNowCard(
                                 rank = result.candidates.size + index + 1,
@@ -270,6 +284,8 @@ private fun ChargeNowCard(
         title = candidate.site.operator ?: candidate.site.name,
         metaLine = stringResource(Res.string.cn_distance_power, candidate.distanceKm.oneDecimal(), candidate.maxPowerKw.roundToInt()),
         address = ChargeStopFormatter.addressLine(candidate.site),
+        extraLine = candidate.availability?.let { stringResource(Res.string.fmt_available_of, it.free, it.total) },
+        extraLineColor = if (candidate.isFull) MaterialTheme.colorScheme.error else Color.Unspecified,
         onSend = { onNavigate(candidate) },
         sendContentDescription = stringResource(Res.string.cn_navigate, candidate.site.name),
         selected = selected,

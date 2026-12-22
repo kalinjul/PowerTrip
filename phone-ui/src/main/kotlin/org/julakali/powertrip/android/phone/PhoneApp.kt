@@ -232,7 +232,7 @@ fun PhoneApp(librariesRes: Int) {
                     onRequestPermission = phoneAppViewModel::onLocationPermissionRequested,
                     onLocate = phoneAppViewModel::onLocateRequested,
                     onSettings = { scope.launch { drawerState.open() } },
-                    onChargeNow = chargeNowViewModel::onSheetOpened,
+                    onChargeNow = { if (navigationUi.driving) chargeNowViewModel.onSheetOpenedWhileDriving() else chargeNowViewModel.onSheetOpened() },
                     activeRouteEnabled = committedUi.trip != null,
                     onActiveRoute = { navigator.openFromRoot(ActiveRoute) },
                     onStopTapped = { index ->

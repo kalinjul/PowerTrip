@@ -26,6 +26,10 @@ import org.julakali.powertrip.shared.domain.usecases.ChargeNowObserver
 import org.julakali.powertrip.shared.domain.usecases.RefreshChargeNowInteractor
 import org.julakali.powertrip.shared.domain.usecases.RouteToChargerInteractor
 import org.julakali.powertrip.shared.domain.Route
+import org.julakali.powertrip.shared.domain.TripRepository
+import org.julakali.powertrip.shared.domain.TripPlan
+import org.julakali.powertrip.shared.domain.CommittedTrip
+import org.julakali.powertrip.shared.domain.Destination
 import org.julakali.powertrip.shared.core.FakeRouteSiteSource
 import org.julakali.powertrip.shared.settings.DataStorePreferencesRepository
 import org.julakali.powertrip.shared.settings.InMemoryPreferencesDataStore
@@ -88,6 +92,7 @@ class ChargeNowViewModelTest {
         override suspend fun refresh(ids: Collection<String>) { refreshedIds += ids }
     }
 
+    private val trips = TripRepository()
     private val road = Route(points = listOf(here, further.position), distanceKm = 4.2, durationMinutes = 6.0)
     private var routes = FakeRouteSiteSource(road, emptyList())
 
@@ -97,6 +102,7 @@ class ChargeNowViewModelTest {
             ChargeNowObserver(repository, statusRepository, preferences, testDispatchers),
             RefreshChargeNowInteractor(repository, statusRepository, preferences),
             RouteToChargerInteractor(routes),
+            trips,
         ),
     )
 
@@ -119,6 +125,39 @@ class ChargeNowViewModelTest {
 
         val open = viewModel.awaitOpen { it.result?.isEmpty == false }
         assertEquals(listOf("near", "further"), open.result?.candidates?.map { it.site.id })
+    }
+
+    @Test
+    fun `opened during a drive it lists what lies ahead on the trip`() = runBlocking<Unit> {
+        val destination = Destination("München", LatLon(here.lat + 2.0, here.lon))
+        val plan = TripPlan(
+            route = Route(listOf(LatLon(here.lat - 0.1, here.lon), destination.position), distanceKm = 233.0, durationMinutes = 140.0),
+            destination = destination,
+            stops = emptyList(),
+            driveMinutes = 140.0,
+            chargeMinutes = 0.0,
+            arrivalSocPercent = 30.0,
+        )
+        trips.update { it.committed(CommittedTrip(plan, startSocPercent = 60.0, committedAtEpochMillis = 1L)) }
+        store.value = listOf(site("behind", -5.0), nearby, further)
+        fixes.emit(Fix(here, null, null, 0L))
+        val viewModel = viewModel()
+
+        viewModel.onSheetOpenedWhileDriving()
+
+        val open = viewModel.awaitOpen { it.result?.isEmpty == false }
+        assertTrue(open.alongRoute)
+        assertEquals(listOf("near", "further"), open.result?.candidates?.map { it.site.id })
+    }
+
+    @Test
+    fun `opened on the way to a charger alone it lists what is around`() = runBlocking<Unit> {
+        fixes.emit(Fix(here, null, null, 0L))
+        val viewModel = viewModel()
+
+        viewModel.onSheetOpenedWhileDriving()
+
+        assertEquals(false, viewModel.awaitOpen { it.result?.isEmpty == false }.alongRoute)
     }
 
     @Test

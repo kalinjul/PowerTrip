@@ -10,6 +10,7 @@ import org.julakali.powertrip.shared.domain.usecases.RefreshChargeNowInteractor
 import org.julakali.powertrip.shared.domain.usecases.RouteToChargerInteractor
 import org.julakali.powertrip.shared.domain.LatLon
 import org.julakali.powertrip.shared.domain.Route
+import org.julakali.powertrip.shared.domain.TripRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
@@ -45,6 +46,8 @@ sealed interface ChargeNowSheetUiState {
         val selectedSiteId: String? = null,
         /** The road to the driver's pick; `null` while it is on its way, and when it didn't come. */
         val routeToSelected: Route? = null,
+        /** During a drive: the chargers ahead on the trip's route, not the ones around. */
+        val alongRoute: Boolean = false,
     ) : ChargeNowSheetUiState {
 
         val result: ChargeNowResult? = (content as? ChargeNowUiState.Ready)?.result
@@ -59,25 +62,27 @@ sealed interface ChargeNowSheetUiState {
     }
 }
 
-/** "Charge now": ranks what is nearby against the driver's filters, from where the sheet was opened. */
+/** "Charge now": ranks what is nearby, or during a drive what lies ahead on the trip, from where the sheet was opened. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ChargeNowViewModel(
     private val feature: ChargeStopsFeature,
     private val observeChargeNow: ChargeNowObserver,
     private val refreshChargeNow: RefreshChargeNowInteractor,
     private val routeToCharger: RouteToChargerInteractor,
+    private val trips: TripRepository,
 ) : ViewModel() {
 
     private val open = MutableStateFlow(false)
     private val selectedSiteId = MutableStateFlow<String?>(null)
     private val routeToSelected = MutableStateFlow<Route?>(null)
+    private val alongRoute = MutableStateFlow(false)
     private var openedAt: LatLon? = null
     private var refreshJob: Job? = null
     private var routeJob: Job? = null
 
     // Subscribed only while open, so a reopened sheet never shows the last opening's result.
     val uiState: StateFlow<ChargeNowSheetUiState> = open.flatMapLatest { open ->
-        if (open) combine(content().onEach(::routeToNearest), selectedSiteId, routeToSelected, ChargeNowSheetUiState::Open) else flowOf(ChargeNowSheetUiState.Closed)
+        if (open) combine(content().onEach(::routeToNearest), selectedSiteId, routeToSelected, alongRoute, ChargeNowSheetUiState::Open) else flowOf(ChargeNowSheetUiState.Closed)
     }.stateIn(viewModelScope, WhileUiSubscribed, ChargeNowSheetUiState.Closed)
 
     private fun content(): Flow<ChargeNowUiState> = combine(
@@ -92,17 +97,23 @@ class ChargeNowViewModel(
         }
     }.onStart { emit(ChargeNowUiState.Loading) }
 
-    /** The sheet was opened: rank from the current position. */
-    fun onSheetOpened() {
+    /** The sheet was opened: rank what is around the current position. */
+    fun onSheetOpened() = openSheet(along = null)
+
+    /** Opened during a drive: rank what lies ahead on the trip, or around when there is none. */
+    fun onSheetOpenedWhileDriving() = openSheet(along = trips.state.value.committed?.plan?.route)
+
+    private fun openSheet(along: Route?) {
         val position = feature.currentFix.value?.position
+        alongRoute.value = along != null
         openedAt = position
         selectedSiteId.value = null
         forgetRoute()
-        observeChargeNow(ChargeNowObserver.Params(position))
+        observeChargeNow(ChargeNowObserver.Params(position, along))
         refreshJob?.cancel()
         // A failed refill leaves the stored sites to rank.
         refreshJob = position?.let {
-            viewModelScope.launch { refreshChargeNow(RefreshChargeNowInteractor.Params(it)) }
+            viewModelScope.launch { refreshChargeNow(RefreshChargeNowInteractor.Params(it, along)) }
         }
         open.value = true
     }

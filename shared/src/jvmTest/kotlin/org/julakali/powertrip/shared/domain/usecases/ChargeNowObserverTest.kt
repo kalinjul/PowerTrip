@@ -22,6 +22,9 @@ import org.julakali.powertrip.shared.domain.LatLon
 import org.julakali.powertrip.shared.domain.MapFilter
 import org.julakali.powertrip.shared.domain.NetworkPreferences
 import org.julakali.powertrip.shared.domain.RelaxedFilter
+import org.julakali.powertrip.shared.domain.Route
+import org.julakali.powertrip.shared.domain.PolylineArea
+import org.julakali.powertrip.shared.domain.SiteAvailability
 import org.julakali.powertrip.shared.domain.SearchArea
 import org.julakali.powertrip.shared.domain.SiteRepository
 import org.julakali.powertrip.shared.settings.InMemoryPreferencesDataStore
@@ -82,9 +85,9 @@ class ObserveChargeNowTest {
         liveStatusId = liveStatusId,
     )
 
-    /** A site that is full or broken is no recommendation; one the live source doesn't know stays. */
+    /** A full site is listed with its numbers, after the best ones; a broken one not at all. */
     @Test
-    fun `full and broken sites are never suggested`() = runBlocking {
+    fun `a full site is shown but never among the best, a broken one is hidden`() = runBlocking {
         store.value = listOf(
             site("full", 300.0, 1.0, liveStatusId = "live-full"),
             site("broken", 300.0, 1.5, liveStatusId = "live-broken"),
@@ -102,7 +105,43 @@ class ObserveChargeNowTest {
         observe(ChargeNowObserver.Params(here))
 
         val result = await { it != null }!!
-        assertEquals(listOf("unknown", "free", "silent"), (result.candidates + result.more).map { it.site.id })
+        assertEquals(listOf("unknown", "free", "silent"), result.candidates.map { it.site.id })
+        assertEquals(listOf("full"), result.more.map { it.site.id })
+        assertEquals(SiteAvailability.Live(free = 0, total = 2), result.more.single().availability)
+        assertEquals(SiteAvailability.Live(free = 1, total = 2), result.candidates[1].availability)
+        assertNull(result.candidates[0].availability)
+    }
+
+    private val route = Route(points = listOf(here, LatLon(here.lat + 200.0 / 111.19, here.lon)), distanceKm = 200.0, durationMinutes = 120.0)
+
+    private fun eastOf(site: ChargeSite, km: Double) = site.copy(position = LatLon(site.position.lat, site.position.lon + km / 74.4))
+
+    @Test
+    fun `during a drive only what lies ahead on the route counts, in the order it comes`() = runBlocking {
+        val driver = LatLon(here.lat + 20.0 / 111.19, here.lon)
+        store.value = listOf(
+            site("second", 300.0, 60.0),
+            site("behind", 300.0, 10.0),
+            eastOf(site("beside", 300.0, 30.0), km = 8.0),
+            site("first", 300.0, 25.0),
+            site("too-far", 300.0, 150.0),
+        )
+
+        observe(ChargeNowObserver.Params(driver, along = route))
+
+        val result = await { it != null }!!
+        assertEquals(listOf("first", "second"), (result.candidates + result.more).map { it.site.id })
+        assertEquals(5.0, result.candidates.first().distanceKm, 0.1)
+    }
+
+    @Test
+    fun `during a drive the refill asks for the live state of what lies ahead`() = runBlocking {
+        store.value = listOf(site("ahead", 300.0, 30.0, liveStatusId = "live-ahead"), site("behind", 300.0, -5.0, liveStatusId = "live-behind"))
+
+        refresh(RefreshChargeNowInteractor.Params(here, along = route)).getOrThrow()
+
+        assertEquals(listOf("live-ahead"), refreshedIds)
+        assertTrue(fetches.single().first is PolylineArea)
     }
 
     @Test

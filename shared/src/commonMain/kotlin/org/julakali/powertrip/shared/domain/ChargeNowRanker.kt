@@ -5,7 +5,11 @@ data class ChargeNowCandidate(
     val site: ChargeSite,
     val distanceKm: Double,
     val maxPowerKw: Double,
-)
+    /** `null` when the site reports no live state. */
+    val availability: SiteAvailability.Live? = null,
+) {
+    val isFull: Boolean get() = availability?.free == 0
+}
 
 enum class RelaxedFilter { NETWORKS }
 
@@ -30,7 +34,9 @@ data class ChargeNowResult(
 }
 
 /**
- * The best charging sites around the current position, nearest first.
+ * The best charging sites, nearest first: around the current position, or
+ * by [rank]'s own measure. A full site is listed after the best ones, a
+ * broken one not at all.
  */
 object ChargeNowRanker {
 
@@ -42,8 +48,13 @@ object ChargeNowRanker {
         position: LatLon,
         filters: ChargeFilters,
         networks: NetworkPreferences,
+        /** By site id; a site missing here reports no live state. */
+        availability: Map<String, SiteAvailability> = emptyMap(),
+        distanceKm: (ChargeSite) -> Double = { position.distanceKmTo(it.position) },
     ): ChargeNowResult {
         val candidates = sites.mapNotNull { site ->
+            val live = availability[site.id]
+            if (live == SiteAvailability.OutOfOrder) return@mapNotNull null
             // AC mode browses the slow posts, any connector; otherwise "charge now" means fast
             // charging on CCS2 or NACS, and the driver's minimum is a hard line: a weaker post
             // is never a recommendation.
@@ -54,8 +65,9 @@ object ChargeNowRanker {
             } ?: return@mapNotNull null
             ChargeNowCandidate(
                 site = site,
-                distanceKm = position.distanceKmTo(site.position),
+                distanceKm = distanceKm(site),
                 maxPowerKw = maxPower,
+                availability = live as? SiteAvailability.Live,
             )
         }
 
@@ -69,7 +81,7 @@ object ChargeNowRanker {
         for (relaxCount in 0..ladder.size) {
             val enforced = ladder.drop(relaxCount)
             val hits = candidates
-                .filter { candidate -> enforced.all { (_, passes) -> passes(candidate) } }
+                .filter { candidate -> !candidate.isFull && enforced.all { (_, passes) -> passes(candidate) } }
                 .sortedBy { it.distanceKm }
                 .take(MAX_RESULTS)
             if (hits.size >= MIN_RESULTS || relaxCount == ladder.size) {

@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -28,6 +29,7 @@ fun StationCard(
     sendContentDescription: String?,
     modifier: Modifier = Modifier,
     extraLine: String? = null,
+    extraLineColor: Color = Color.Unspecified,
     selected: Boolean = false,
     onClick: (() -> Unit)? = null,
 ) {
@@ -51,7 +53,7 @@ fun StationCard(
                     )
                 }
                 MetaText(metaLine)
-                extraLine?.let { MetaText(it) }
+                extraLine?.let { MetaText(it, extraLineColor) }
             }
             onSend?.let {
                 GoButton(
@@ -66,11 +68,11 @@ fun StationCard(
 }
 
 @Composable
-private fun MetaText(text: String) {
+private fun MetaText(text: String, color: Color = Color.Unspecified) {
     Text(
         text,
         style = MaterialTheme.typography.bodySmall.tabular,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        color = color.takeOrElse { MaterialTheme.colorScheme.onSurfaceVariant },
         modifier = Modifier.padding(top = 2.dp),
     )
 }
