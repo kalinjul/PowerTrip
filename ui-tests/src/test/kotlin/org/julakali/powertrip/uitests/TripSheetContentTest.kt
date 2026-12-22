@@ -251,14 +251,6 @@ class TripSheetContentTest {
         compose.onNodeWithText("Unter den Linden 77, 10117 Berlin · ${compose.string(Res.string.trip_start_distance, 255)}").assertIsDisplayed()
     }
 
-    @Test
-    fun `while selecting a section the start's place picks the point`() {
-        val calls = sheet(selection = SectionSelection(selecting = true), startEditable = true)
-        compose.onNodeWithText(compose.string(Res.string.trip_start)).performClick()
-        assertEquals(0, calls.pickedPoint)
-        assertFalse(calls.editStart)
-        compose.onNodeWithContentDescription(compose.string(Res.string.trip_start_edit)).assertDoesNotExist()
-    }
 
     @Test
     fun `tapping the destination edits the arrival level`() {

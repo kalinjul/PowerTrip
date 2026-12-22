@@ -30,7 +30,6 @@ private fun Sheet(
     layout: TripListLayout,
     plan: TripPlan = SamplePlan,
     withNavigation: Boolean = false,
-    plan: TripPlan = SamplePlan,
     start: Destination? = null,
     startDistanceKm: Double? = null,
     onEditStart: (() -> Unit)? = null,
