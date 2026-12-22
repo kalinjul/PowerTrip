@@ -177,6 +177,7 @@ fun DriveBar(
     val showStops = stringResource(Res.string.nav_stops)
     ElevatedCard(
         onClick = onShowStops,
+        shape = MaterialTheme.shapes.extraLarge,
         elevation = CardDefaults.elevatedCardElevation(defaultElevation = 6.dp),
         modifier = modifier
             .fillMaxWidth()
@@ -188,13 +189,11 @@ fun DriveBar(
             modifier = Modifier.height(IntrinsicSize.Min).padding(start = 20.dp),
         ) {
             if (next != null) {
-                Box(Modifier.width(BADGE_COLUMN), contentAlignment = Alignment.Center) {
-                    val index = next.stopIndex
-                    if (index != null) {
-                        RankBadge(index, MaterialTheme.colorScheme.primary, textColor = MaterialTheme.colorScheme.onPrimary)
-                    } else {
-                        Icon(Icons.Filled.Place, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
-                    }
+                val index = next.stopIndex
+                if (index != null) {
+                    RankBadge(index, MaterialTheme.colorScheme.primary, textColor = MaterialTheme.colorScheme.onPrimary)
+                } else {
+                    Icon(Icons.Filled.Place, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
                 }
                 Spacer(Modifier.width(12.dp))
             }
@@ -213,6 +212,10 @@ fun DriveBar(
                             LevelText(it)
                         }
                     }
+                }
+                if (tripEnd != null) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, modifier = Modifier.padding(top = 6.dp, bottom = 6.dp))
+                    TripEndLine(tripEnd)
                 }
             }
             // The whole end of the bar ends the drive, so a near miss doesn't open the stops instead.
@@ -239,10 +242,6 @@ fun DriveBar(
                 }
             }
         }
-        if (tripEnd != null) {
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            TripEndLine(tripEnd)
-        }
     }
 }
 
@@ -251,11 +250,8 @@ private fun TripEndLine(end: TripEnd) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
-        modifier = Modifier.padding(start = 20.dp, end = 16.dp, top = 8.dp, bottom = 10.dp),
     ) {
-        Box(Modifier.padding(end = 6.dp).width(BADGE_COLUMN), contentAlignment = Alignment.Center) {
-            Icon(Icons.Outlined.Flag, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
-        }
+        Icon(Icons.Outlined.Flag, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
         Text(
             if (end.afterPickedCharger) stringResource(Res.string.nav_then_to, end.name) else end.name,
             style = MaterialTheme.typography.bodyMedium,
@@ -272,4 +268,3 @@ private fun TripEndLine(end: TripEnd) {
     }
 }
 
-private val BADGE_COLUMN = 24.dp
