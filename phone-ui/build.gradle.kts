@@ -1,13 +1,3 @@
-import java.util.Properties
-
-/** Same key lookup as androidApp: `local.properties` first, then the environment. */
-val localProperties: Properties = Properties().apply {
-    val file = rootProject.file("local.properties")
-    if (file.exists()) file.inputStream().use(::load)
-}
-val googleMapsApiKey: String =
-    (localProperties.getProperty("googleMapsApiKey") ?: System.getenv("GOOGLE_MAPS_API_KEY")).orEmpty().trim()
-
 plugins {
     alias(libs.plugins.android.library)
     alias(libs.plugins.compose.compiler)
@@ -21,13 +11,10 @@ android {
 
     defaultConfig {
         minSdk = libs.versions.minSdk.get().toInt()
-        // Without a key the map slot shows a labeled placeholder instead of the map.
-        buildConfigField("boolean", "HAS_GOOGLE_MAPS_KEY", googleMapsApiKey.isNotEmpty().toString())
     }
 
     buildFeatures {
         compose = true
-        buildConfig = true
     }
 
     compileOptions {
@@ -63,7 +50,10 @@ dependencies {
 
     implementation(libs.play.services.location)
 
-    // Map — the phone shows a labeled placeholder when the key is missing
-    implementation(libs.maps.compose)
-    implementation(libs.play.services.maps)
+    implementation(libs.maplibre.compose)
+    implementation(libs.ferrostar.core)
+    implementation(libs.ferrostar.ui.compose)
+    implementation(libs.ferrostar.ui.maplibre)
+    // Ferrostar's HTTP client; it only brings it at runtime.
+    implementation(libs.okhttp)
 }

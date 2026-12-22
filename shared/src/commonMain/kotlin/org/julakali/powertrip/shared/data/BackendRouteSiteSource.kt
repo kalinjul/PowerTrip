@@ -59,6 +59,16 @@ class BackendRouteSiteSource(
         )
     }
 
+    override suspend fun route(from: LatLon, to: LatLon): Route? {
+        val response = httpClient.post(PATH) {
+            contentType(ContentType.Application.Json)
+            setBody(RouteRequest(from = from.toDto(), to = to.toDto(), withoutChargers = true))
+        }
+        if (response.status == HttpStatusCode.NoContent) return null
+
+        return response.body<RouteResponse>().route.toDomain()
+    }
+
     private companion object {
         const val PATH = "v1/route"
     }

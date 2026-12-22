@@ -16,21 +16,15 @@ import org.julakali.powertrip.android.phone.components.AppTopBar
 import com.android.tools.screenshot.PreviewTest
 import org.julakali.powertrip.android.phone.ActiveRouteScreen
 import org.julakali.powertrip.shared.domain.CommittedTrip
-import org.julakali.powertrip.shared.domain.SectionSelection
 
 @Composable
-private fun Screen(selection: SectionSelection = SectionSelection(), planning: Boolean = false) {
+private fun Screen(planning: Boolean = false) {
     PreviewScaffold {
         Box(Modifier.width(400.dp).height(560.dp)) {
             ActiveRouteScreen(
                 trip = CommittedTrip(SamplePlan, startSocPercent = 80.0, committedAtEpochMillis = FixedCommitMillis),
-                selection = selection,
                 planning = planning,
-                onToggleSelecting = {},
-                onPickPoint = {},
-                onSectionSent = {},
                 onOpenStop = {},
-                onSendToMaps = {},
                 onReplan = {},
                 onEnd = {},
             )
@@ -47,11 +41,6 @@ fun ActiveRoute() = Screen()
 @Preview(locale = "en", showBackground = true)
 @Composable
 fun ActiveRouteEnglish() = Screen()
-
-@PreviewTest
-@Preview(locale = "de", showBackground = true)
-@Composable
-fun ActiveRouteSectionPicked() = Screen(SectionSelection(selecting = true, a = 1, b = 2))
 
 @PreviewTest
 @Preview(locale = "de", showBackground = true)
@@ -74,13 +63,8 @@ fun ActiveRoutePage() {
             Scaffold(topBar = { AppTopBar(title = SamplePlan.destination.name, onBack = {}) }) { padding ->
                 ActiveRouteScreen(
                     trip = CommittedTrip(SamplePlan, startSocPercent = 80.0, committedAtEpochMillis = FixedCommitMillis),
-                    selection = SectionSelection(),
                     planning = false,
-                    onToggleSelecting = {},
-                    onPickPoint = {},
-                    onSectionSent = {},
                     onOpenStop = {},
-                    onSendToMaps = {},
                     onReplan = {},
                     onEnd = {},
                     modifier = Modifier.fillMaxSize().padding(padding),

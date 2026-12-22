@@ -47,11 +47,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.Composable
 import org.julakali.powertrip.android.phone.theme.PowerTripMotion
 import org.julakali.powertrip.android.phone.theme.PowerTripTheme
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -60,7 +60,6 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.draw.innerShadow
@@ -74,11 +73,12 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.google.android.gms.maps.CameraUpdateFactory
-import com.google.android.gms.maps.model.CameraPosition
 import kotlinx.coroutines.launch
 import org.julakali.powertrip.android.phone.R
 import org.julakali.powertrip.shared.domain.LatLon
+import org.julakali.powertrip.shared.domain.Fix
+import org.julakali.powertrip.shared.ui.NavigationTarget
+import org.julakali.powertrip.shared.ui.StopReached
 import org.julakali.powertrip.shared.domain.BoundingBox
 import org.julakali.powertrip.shared.domain.ChargeStop
 import org.julakali.powertrip.shared.domain.Destination
@@ -89,7 +89,12 @@ import org.julakali.powertrip.shared.ui.HomeViewModel
 import org.julakali.powertrip.shared.ui.SearchRow
 import org.julakali.powertrip.shared.ui.SearchUiState
 import org.julakali.powertrip.shared.ui.SearchViewModel
+import com.stadiamaps.ferrostar.core.NavigationViewModel
+import com.stadiamaps.ferrostar.core.boundingBox
+import com.stadiamaps.ferrostar.composeui.runtime.KeepScreenOnDisposableEffect
 import org.koin.androidx.compose.koinViewModel
+import org.julakali.powertrip.shared.resources.active_route_end
+import org.julakali.powertrip.shared.resources.nav_drop_charger
 import org.julakali.powertrip.shared.resources.Res
 import org.julakali.powertrip.shared.resources.home_mode_off
 import org.julakali.powertrip.shared.resources.home_pill_active_route
@@ -103,7 +108,7 @@ import org.julakali.powertrip.shared.resources.phone_permission_message
 import org.julakali.powertrip.shared.resources.phone_status_location_unavailable
 import org.julakali.powertrip.shared.resources.plan_planning
 
-private enum class HomeMode { BROWSING, SEARCHING, TRIP, ACTIVE_ROUTE }
+private enum class HomeMode { BROWSING, SEARCHING, TRIP, ACTIVE_ROUTE, DRIVING }
 
 /** The map screen with its state holder attached. */
 @Composable
@@ -135,13 +140,25 @@ fun HomeRoute(
     onPick: (Destination) -> Unit,
     onClearTrip: () -> Unit,
     /** A link for the navigation app, from the detail sheet of the given charger. */
-    onOpenMaps: (ChargeStop, String) -> Unit,
+    onNavigateTo: (ChargeStop) -> Unit,
     /** How far the floating buttons reach up from the bottom edge, 0 while none are shown. */
     onFloatingControlsHeight: (Dp) -> Unit,
     /** The open "charge now" sheet, whose candidates the map shows. */
     chargeNow: ChargeNowSheetUiState.Open?,
     onCandidateTapped: (ChargeNowCandidate) -> Unit,
     onCandidateOpened: (ChargeNowCandidate) -> Unit,
+    /** Where the started drive goes, `null` while nothing is driven. */
+    drivingTo: NavigationTarget?,
+    /** The drive rests at a charger; guidance waits for [onContinueDriving]. */
+    atStop: StopReached?,
+    /** The drive goes to a picked charger first; the ✕ gives up only that. */
+    chargerFirst: Boolean,
+    /** The drive's own fixes, every second. */
+    onDriveFix: (Fix) -> Unit,
+    onContinueDriving: () -> Unit,
+    onEndDriving: () -> Unit,
+    /** The trip's stops, asked for during a drive. */
+    onShowStops: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = koinViewModel(),
     searchViewModel: SearchViewModel = koinViewModel(),
@@ -154,9 +171,34 @@ fun HomeRoute(
         if (hasPermission == true) viewModel.onLocationPermissionGranted()
     }
 
+    // Turn-by-turn needs the real map: without one there is no session either.
+    val session: NavigationSessionViewModel? = if (LocalMapRendering.current && !LocalInspectionMode.current) koinViewModel() else null
+    val sessionState = session?.sessionState?.collectAsStateWithLifecycle()?.value ?: NavigationSessionState.Idle
+    if (session != null) {
+        // A re-plan changes the waypoints, and the session takes the new route over.
+        // One stretch at a time: reaching a stop is then the end of a route, not a waypoint guidance hurries past.
+        val drivingThrough = drivingTo?.waypoints?.take(1)?.takeIf { atStop == null }
+        LaunchedEffect(session, drivingThrough) {
+            if (drivingThrough != null) session.navigate(drivingThrough) else session.stopNavigation()
+        }
+        if (drivingTo != null) {
+            KeepScreenOnDisposableEffect()
+            LaunchedEffect(session) { session.fixes.collect(onDriveFix) }
+        }
+    }
+
     HomeScreen(
         uiState = uiState,
         search = searchUi,
+        drivingTo = drivingTo,
+        atStop = atStop,
+        chargerFirst = chargerFirst,
+        onContinueDriving = onContinueDriving,
+        sessionState = sessionState,
+        navigation = session,
+        onRetryRoute = { session?.retry() },
+        onEndDriving = onEndDriving,
+        onShowStops = onShowStops,
         trip = trip,
         activeRouteOnMap = activeRouteOnMap,
         destination = destination,
@@ -192,7 +234,7 @@ fun HomeRoute(
             stop = stop,
             live = uiState.selectedStopLive,
             onDismiss = viewModel::onSelectedStopDismissed,
-            onOpenMaps = { link -> onOpenMaps(stop, link) },
+            onNavigate = { onNavigateTo(stop) },
             tripLine = tripLineFor(stop),
         )
     }
@@ -229,8 +271,20 @@ fun HomeScreen(
     chargeNow: ChargeNowSheetUiState.Open? = null,
     onCandidateTapped: (ChargeNowCandidate) -> Unit = {},
     onCandidateOpened: (ChargeNowCandidate) -> Unit = {},
+    /** A drive is on: the search bar and the pills make way for turn-by-turn. */
+    drivingTo: NavigationTarget? = null,
+    atStop: StopReached? = null,
+    chargerFirst: Boolean = false,
+    onContinueDriving: () -> Unit = {},
+    sessionState: NavigationSessionState = NavigationSessionState.Idle,
+    /** What the map navigates with; `null` where no map renders. */
+    navigation: NavigationViewModel? = null,
+    onRetryRoute: () -> Unit = {},
+    onEndDriving: () -> Unit = {},
+    onShowStops: () -> Unit = {},
 ) {
     val homeMode = when {
+        drivingTo != null -> HomeMode.DRIVING
         search.expanded -> HomeMode.SEARCHING
         trip != null && activeRouteOnMap -> HomeMode.ACTIVE_ROUTE
         trip != null -> HomeMode.TRIP
@@ -240,19 +294,40 @@ fun HomeScreen(
     val camera = rememberHomeCamera(uiState.position)
     val scope = rememberCoroutineScope()
 
+    val driveBar: @Composable (onEnd: () -> Unit, barModifier: Modifier) -> Unit = { onEnd, barModifier ->
+        val next = drivingTo?.arrivals?.firstOrNull()
+        val barDensity = LocalDensity.current
+        DisposableEffect(Unit) { onDispose { onFloatingControlsHeight(0.dp) } }
+        DriveBar(
+            next, next?.minutesFromStart?.let { drivingTo.clockAfter(it) }, onShowStops = { if (activeRouteEnabled) onShowStops() }, onEnd = onEnd,
+            // A snackbar goes above the bar, not over it.
+            modifier = barModifier.onGloballyPositioned { bar ->
+                val screenHeight = bar.findRootCoordinates().size.height
+                onFloatingControlsHeight(with(barDensity) { (screenHeight - bar.boundsInRoot().top).toDp() })
+            },
+            endLabel = if (chargerFirst) Res.string.nav_drop_charger else Res.string.active_route_end,
+            tripBehindTo = drivingTo?.destinationName.takeIf { chargerFirst },
+        )
+    }
+
     Box(modifier = modifier) {
-        if (LocalInspectionMode.current) {
-            // Previews have no Maps SDK; a plain backdrop keeps them the same with or without a key.
-            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainer))
-        } else if (hasGoogleMapsKey) {
-            HomeGoogleMap(
+        if (navigation == null || LocalInspectionMode.current || !LocalMapRendering.current) {
+            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainer)) {
+                if (homeMode == HomeMode.DRIVING && atStop == null) {
+                    driveBar(onEndDriving, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
+                }
+            }
+        } else {
+            HomeMap(
+                navigation = navigation,
+                onEndDriving = onEndDriving,
+                driveBar = driveBar,
                 position = uiState.position,
                 // The route replaces the browsing markers.
                 chargers = if (homeMode == HomeMode.TRIP || homeMode == HomeMode.ACTIVE_ROUTE) emptyList() else uiState.chargers,
                 route = route,
                 bottomInset = mapBottomInset,
-                hasLocationPermission = hasPermission == true,
-                cameraPositionState = camera,
+                camera = camera,
                 onViewportChanged = onViewportChanged,
                 onChargerTapped = onChargerTapped,
                 onStopTapped = onStopTapped,
@@ -261,12 +336,33 @@ fun HomeScreen(
                 onCandidateOpened = onCandidateOpened,
                 modifier = Modifier.fillMaxSize(),
             )
-        } else {
-            MissingMapsKeyNotice(Modifier.fillMaxSize())
         }
 
         // A mode that is on tints the screen's edges, so it can't stay on unnoticed.
         ModeGlow(uiState.mode)
+        if (homeMode == HomeMode.DRIVING) {
+            val guidance = navigation?.navigationUiState?.collectAsStateWithLifecycle()?.value
+            val routeBounds = guidance?.routeGeometry?.boundingBox().takeIf { guidance?.isNavigating() == true }
+            DrivingOverlay(
+                // Resting at a stop is no route gone missing.
+                sessionState = if (atStop != null) NavigationSessionState.Idle else sessionState,
+                onRetry = onRetryRoute,
+                onShowStops = onShowStops.takeIf { activeRouteEnabled },
+                atStop = atStop,
+                chargingUntil = atStop?.chargingUntil(),
+                onContinue = onContinueDriving,
+                onEnd = onEndDriving,
+                onChargeNow = onChargeNow,
+                canRecenter = routeBounds != null && !camera.following,
+                onRecenter = camera::follow,
+                canShowRoute = routeBounds != null && !camera.showsWholeRoute,
+                onShowRoute = { routeBounds?.let(camera::showWholeRoute) },
+                muted = guidance?.isMuted,
+                onToggleMute = { navigation?.toggleMute() },
+                controlsTop = camera.guidanceInsets.value.calculateTopPadding(),
+            )
+            return@Box
+        }
         if (homeMode != HomeMode.SEARCHING) {
             ModeFlag(uiState.mode, onDismiss = onModeDismiss, modifier = Modifier.align(Alignment.CenterEnd))
         }
@@ -313,16 +409,9 @@ fun HomeScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier.width(ROUND_BUTTON_SIZE),
                     ) {
-                        val bearing = camera.position.bearing
-                        if (bearing != 0f) {
-                            CompassButton(bearing = { camera.position.bearing }) {
-                                scope.launch {
-                                    camera.animate(
-                                        CameraUpdateFactory.newCameraPosition(
-                                            CameraPosition.Builder(camera.position).bearing(0f).tilt(0f).build(),
-                                        ),
-                                    )
-                                }
+                        if (camera.bearing != 0.0) {
+                            CompassButton(bearing = { camera.bearing.toFloat() }) {
+                                scope.launch { camera.faceNorth() }
                             }
                         }
                         // A charger source is being asked over the network.
@@ -355,7 +444,7 @@ fun HomeScreen(
                     onQueryChange = onQueryChange,
                     onPick = onPick,
                     onClearTrip = onClearTrip,
-                    onFlyTo = { target -> scope.launch { camera.animate(CameraUpdateFactory.newLatLngZoom(target.toLatLng(), HOME_ZOOM)) } },
+                    onFlyTo = { target -> scope.launch { camera.flyTo(target, HOME_ZOOM) } },
                     modifier = Modifier.weight(1f),
                 )
                 SideButton(visible = !searching, edge = ScreenEdge.END, modifier = Modifier.height(SEARCH_BAR_HEIGHT)) {
@@ -365,7 +454,7 @@ fun HomeScreen(
                         if (target == null) {
                             onLocate()
                         } else {
-                            scope.launch { camera.animate(CameraUpdateFactory.newLatLngZoom(target.toLatLng(), LOCATE_ZOOM)) }
+                            scope.launch { camera.flyTo(target, LOCATE_ZOOM) }
                         }
                     }) {
                         if (uiState.searchingLocation) {
@@ -446,7 +535,7 @@ fun HomeScreen(
             ) {
                 if (uiState.belowMinZoom && homeMode == HomeMode.BROWSING) {
                     // Tapping the hint lands on full markers, not on the dot tier.
-                    ZoomHintChip { scope.launch { camera.animate(CameraUpdateFactory.zoomTo(PILL_ZOOM)) } }
+                    ZoomHintChip { scope.launch { camera.zoomTo(PILL_ZOOM) } }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     HomePill(

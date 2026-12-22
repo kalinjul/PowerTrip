@@ -28,9 +28,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCompositionContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.UiComposable
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -43,48 +45,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.applyCanvas
 import androidx.core.graphics.createBitmap
-import com.google.android.gms.maps.model.BitmapDescriptor
-import com.google.android.gms.maps.model.BitmapDescriptorFactory
-import com.google.android.gms.maps.model.LatLng
-import com.google.maps.android.compose.GoogleMapComposable
-import com.google.maps.android.compose.Marker
-import com.google.maps.android.compose.rememberUpdatedMarkerState
 import org.julakali.powertrip.shared.domain.ChargeSpeed
-import org.julakali.powertrip.shared.domain.MapCharger
 import org.julakali.powertrip.shared.domain.MarkerTone
 import org.julakali.powertrip.shared.domain.tone
-import org.julakali.powertrip.shared.domain.OperatorShortName
 import org.julakali.powertrip.shared.domain.SiteAvailability
 import org.julakali.powertrip.android.phone.R
 import org.julakali.powertrip.shared.resources.Res
 import org.julakali.powertrip.shared.resources.map_out_of_order
-
-@Composable
-@GoogleMapComposable
-fun ChargerMarker(
-    charger: MapCharger,
-    icons: PillIcons,
-    /** Far zoom: a dot instead of the pill. */
-    compact: Boolean,
-    onClick: (MapCharger) -> Unit,
-    alpha: Float = 1f,
-) {
-    val key = PillKey(
-        speed = ChargeSpeed.of(charger.maxPowerKw),
-        // Dots don't carry the name, so all sites of a kind share one bitmap.
-        label = if (compact) null else OperatorShortName.of(charger.site.operator),
-        availability = charger.availability,
-        compact = compact,
-    )
-    Marker(
-        state = rememberUpdatedMarkerState(position = LatLng(charger.site.position.lat, charger.site.position.lon)),
-        icon = remember(icons, key) { icons[key] },
-        title = charger.site.name,
-        alpha = alpha,
-        anchor = Offset(0.5f, 0.5f),
-        onClick = { onClick(charger); true },
-    )
-}
 
 data class PillKey(
     val speed: ChargeSpeed,
@@ -93,33 +60,27 @@ data class PillKey(
     val compact: Boolean = false,
 )
 
-/** Renders each distinct [ChargerPill] once, so markers that look alike share one bitmap. */
+/** Renders each distinct marker once, so markers that look alike share one bitmap. */
 @Stable
-class PillIcons internal constructor(
+class MarkerImages internal constructor(
     private val parent: ViewGroup,
     private val compositionContext: CompositionContext,
 ) {
-    private val cache = LruCache<PillKey, BitmapDescriptor>(MAX_CACHED_PILLS)
+    private val cache = LruCache<Any, ImageBitmap>(MAX_CACHED_MARKERS)
 
-    operator fun get(key: PillKey): BitmapDescriptor =
-        cache[key] ?: renderToBitmapDescriptor(parent, compositionContext) {
-            if (key.compact) {
-                ChargerDot(speed = key.speed, availability = key.availability)
-            } else {
-                ChargerPill(speed = key.speed, label = key.label, availability = key.availability)
-            }
-        }.also { cache.put(key, it) }
+    fun of(key: Any, content: @Composable @UiComposable () -> Unit): ImageBitmap =
+        cache[key] ?: renderToBitmap(parent, compositionContext, content).also { cache.put(key, it) }
 }
 
-/** Starts over whenever density, font scale or locale change, since those change the pixels. */
+/** Starts over whenever density, font scale, locale or theme change, since those change the pixels. */
 @Composable
-fun rememberPillIcons(): PillIcons {
+fun rememberMarkerImages(): MarkerImages {
     val parent = LocalView.current as ViewGroup
     val compositionContext = rememberCompositionContext()
     val density = LocalDensity.current
     val configuration = LocalConfiguration.current
     return remember(parent, compositionContext, density, configuration) {
-        PillIcons(parent, compositionContext)
+        MarkerImages(parent, compositionContext)
     }
 }
 
@@ -127,11 +88,11 @@ fun rememberPillIcons(): PillIcons {
  * Draws [content] into a bitmap. The throwaway [ComposeView] has to hang in [parent]
  * briefly so it composes with the caller's theme and resources; must run on the main thread.
  */
-private fun renderToBitmapDescriptor(
+private fun renderToBitmap(
     parent: ViewGroup,
     compositionContext: CompositionContext,
     content: @Composable () -> Unit,
-): BitmapDescriptor {
+): ImageBitmap {
     val view = ComposeView(parent.context).apply {
         layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         setParentCompositionContext(compositionContext)
@@ -144,7 +105,7 @@ private fun renderToBitmapDescriptor(
         view.layout(0, 0, view.measuredWidth, view.measuredHeight)
         val bitmap = createBitmap(view.measuredWidth.coerceAtLeast(1), view.measuredHeight.coerceAtLeast(1))
         bitmap.applyCanvas { view.draw(this) }
-        return BitmapDescriptorFactory.fromBitmap(bitmap)
+        return bitmap.asImageBitmap()
     } finally {
         parent.removeView(view)
         view.disposeComposition()
@@ -254,7 +215,7 @@ private fun Bolts(count: Int, color: Color, halo: Color) {
     }
 }
 
-private const val MAX_CACHED_PILLS = 128
+private const val MAX_CACHED_MARKERS = 160
 
 /** The pill's colours, one set per theme; read from the theme at render time. */
 private data class PillPalette(

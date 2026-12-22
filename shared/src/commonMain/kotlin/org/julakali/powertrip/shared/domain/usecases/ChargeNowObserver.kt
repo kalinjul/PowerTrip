@@ -13,6 +13,9 @@ import org.julakali.powertrip.shared.domain.SiteAvailability
 import org.julakali.powertrip.shared.domain.SiteRepository
 import org.julakali.powertrip.shared.domain.SubjectInteractor
 import org.julakali.powertrip.shared.domain.chargeNowSlice
+import org.julakali.powertrip.shared.domain.Route
+import org.julakali.powertrip.shared.domain.RouteAhead
+import org.julakali.powertrip.shared.domain.distanceKmTo
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -22,8 +25,9 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 
 /**
- * The best fast chargers around a position among the stored sites, ranked
- * against the driver's filters — and if need be relaxing them.
+ * The best fast chargers among the stored sites, around a position or ahead
+ * on a route, ranked against the driver's filters — and if need be relaxing
+ * them. Each comes with its live availability.
  *
  * Never fetches: [RefreshChargeNowInteractor] refills the store.
  */
@@ -35,21 +39,24 @@ class ChargeNowObserver(
     private val dispatchers: AppCoroutineDispatchers,
 ) : SubjectInteractor<ChargeNowObserver.Params, ChargeNowResult?>() {
 
-    /** [position] `null` means: no location yet, and no result. */
-    data class Params(val position: LatLon?)
+    /** [position] `null` means: no location yet, and no result. With [along], only what lies ahead on that route. */
+    data class Params(val position: LatLon?, val along: Route? = null)
 
     override fun createObservable(params: Params): Flow<ChargeNowResult?> {
         val position = params.position ?: return flowOf(null)
+        val ahead = params.along?.let { RouteAhead(it, position) }
         return combine(preferences.chargeFilters, preferences.networks, ::Pair)
             .distinctUntilChanged()
             .flatMapLatest { (filters, networks) ->
-                combine(repository.chargeNowSlice(position, filters, networks), statusRepository.statuses) { sites, statuses ->
+                val slice = if (ahead != null) repository.chargeNowSlice(ahead, filters, networks) else repository.chargeNowSlice(position, filters, networks)
+                combine(slice, statusRepository.statuses) { sites, statuses ->
                     ChargeNowRanker.rank(
-                        // A full or broken site is no recommendation; one without live data can't be ruled out.
-                        sites = sites.filter { it.isWorthSuggesting(statuses, filters) },
+                        sites = sites,
                         position = position,
                         filters = filters,
                         networks = networks,
+                        availability = sites.mapNotNull { site -> site.availability(statuses, filters)?.let { site.id to it } }.toMap(),
+                        distanceKm = { site -> ahead?.kmTo(site.position) ?: position.distanceKmTo(site.position) },
                     )
                 }
             }
@@ -58,12 +65,6 @@ class ChargeNowObserver(
             .flowOn(dispatchers.computation)
     }
 
-    private fun ChargeSite.isWorthSuggesting(statuses: Map<String, List<ChargePointStatus>>, filters: ChargeFilters): Boolean {
-        val points = liveStatusId?.let(statuses::get) ?: return true
-        return when (val availability = SiteAvailability.of(points, filters.slowMode, filters.minPowerKw)) {
-            null -> true
-            SiteAvailability.OutOfOrder -> false
-            is SiteAvailability.Live -> availability.free > 0
-        }
-    }
+    private fun ChargeSite.availability(statuses: Map<String, List<ChargePointStatus>>, filters: ChargeFilters): SiteAvailability? =
+        liveStatusId?.let(statuses::get)?.let { SiteAvailability.of(it, filters.slowMode, filters.minPowerKw) }
 }

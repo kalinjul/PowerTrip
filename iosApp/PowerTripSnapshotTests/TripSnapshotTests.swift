@@ -26,10 +26,6 @@ final class TripSnapshotTests: XCTestCase {
         assertLightAndDark(sheet(Fixtures.planned(Fixtures.planWithForecast), height: 600), named: "trip")
     }
 
-    func testListSectionPicked() {
-        assertLightAndDark(sheet(Fixtures.planned(selection: SectionSelection(selecting: true, a: 1, b: 3))), named: "trip")
-    }
-
     func testTiles() {
         assertLightAndDark(sheet(Fixtures.planned(), layout: .tiles, height: 290), named: "trip")
     }
@@ -45,7 +41,6 @@ final class TripSnapshotTests: XCTestCase {
     func testActiveRoute() {
         let state = ActiveRouteUiState(
             trip: CommittedTrip(plan: Fixtures.plan, startSocPercent: 80, committedAtEpochMillis: 0),
-            selection: Fixtures.noSelection,
             planning: false,
             startPosition: Fixtures.hamburg,
             socInput: nil,

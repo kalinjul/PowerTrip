@@ -24,6 +24,13 @@ import org.julakali.powertrip.shared.domain.SearchArea
 import org.julakali.powertrip.shared.domain.SiteRepository
 import org.julakali.powertrip.shared.domain.usecases.ChargeNowObserver
 import org.julakali.powertrip.shared.domain.usecases.RefreshChargeNowInteractor
+import org.julakali.powertrip.shared.domain.usecases.RouteToChargerInteractor
+import org.julakali.powertrip.shared.domain.Route
+import org.julakali.powertrip.shared.domain.TripRepository
+import org.julakali.powertrip.shared.domain.TripPlan
+import org.julakali.powertrip.shared.domain.CommittedTrip
+import org.julakali.powertrip.shared.domain.Destination
+import org.julakali.powertrip.shared.core.FakeRouteSiteSource
 import org.julakali.powertrip.shared.settings.DataStorePreferencesRepository
 import org.julakali.powertrip.shared.settings.InMemoryPreferencesDataStore
 import org.julakali.powertrip.shared.testDispatchers
@@ -31,6 +38,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class ChargeNowViewModelTest {
 
@@ -84,11 +92,17 @@ class ChargeNowViewModelTest {
         override suspend fun refresh(ids: Collection<String>) { refreshedIds += ids }
     }
 
+    private val trips = TripRepository()
+    private val road = Route(points = listOf(here, further.position), distanceKm = 4.2, durationMinutes = 6.0)
+    private var routes = FakeRouteSiteSource(road, emptyList())
+
     private fun viewModel() = main.track(
         ChargeNowViewModel(
             feature,
             ChargeNowObserver(repository, statusRepository, preferences, testDispatchers),
             RefreshChargeNowInteractor(repository, statusRepository, preferences),
+            RouteToChargerInteractor(routes),
+            trips,
         ),
     )
 
@@ -114,6 +128,39 @@ class ChargeNowViewModelTest {
     }
 
     @Test
+    fun `opened during a drive it lists what lies ahead on the trip`() = runBlocking<Unit> {
+        val destination = Destination("München", LatLon(here.lat + 2.0, here.lon))
+        val plan = TripPlan(
+            route = Route(listOf(LatLon(here.lat - 0.1, here.lon), destination.position), distanceKm = 233.0, durationMinutes = 140.0),
+            destination = destination,
+            stops = emptyList(),
+            driveMinutes = 140.0,
+            chargeMinutes = 0.0,
+            arrivalSocPercent = 30.0,
+        )
+        trips.update { it.committed(CommittedTrip(plan, startSocPercent = 60.0, committedAtEpochMillis = 1L)) }
+        store.value = listOf(site("behind", -5.0), nearby, further)
+        fixes.emit(Fix(here, null, null, 0L))
+        val viewModel = viewModel()
+
+        viewModel.onSheetOpenedWhileDriving()
+
+        val open = viewModel.awaitOpen { it.result?.isEmpty == false }
+        assertTrue(open.alongRoute)
+        assertEquals(listOf("near", "further"), open.result?.candidates?.map { it.site.id })
+    }
+
+    @Test
+    fun `opened on the way to a charger alone it lists what is around`() = runBlocking<Unit> {
+        fixes.emit(Fix(here, null, null, 0L))
+        val viewModel = viewModel()
+
+        viewModel.onSheetOpenedWhileDriving()
+
+        assertEquals(false, viewModel.awaitOpen { it.result?.isEmpty == false }.alongRoute)
+    }
+
+    @Test
     fun `the nearest candidate is selected until the driver picks another`() = runBlocking<Unit> {
         fixes.emit(Fix(here, null, null, 0L))
         val viewModel = viewModel()
@@ -123,6 +170,77 @@ class ChargeNowViewModelTest {
         viewModel.onCandidateSelected("further")
 
         assertEquals(2, viewModel.awaitOpen { it.selected?.site?.id == "further" }.selectedRank)
+    }
+
+    @Test
+    fun `picking a station fetches the road to it from where the sheet was opened`() = runBlocking<Unit> {
+        fixes.emit(Fix(here, null, null, 0L))
+        val viewModel = viewModel()
+        viewModel.onSheetOpened()
+        viewModel.awaitOpen { it.routeToSelected != null }
+
+        viewModel.onCandidateSelected("further")
+
+        assertEquals(road, viewModel.awaitOpen { it.selected?.site?.id == "further" && it.routeToSelected != null }.routeToSelected)
+        assertEquals(here to further.position, routes.plainRoutes.last())
+    }
+
+    @Test
+    fun `the nearest station gets its road without a tap`() = runBlocking<Unit> {
+        fixes.emit(Fix(here, null, null, 0L))
+        val viewModel = viewModel()
+
+        viewModel.onSheetOpened()
+
+        val open = viewModel.awaitOpen { it.routeToSelected != null }
+        assertEquals(road, open.routeToSelected)
+        assertEquals(listOf(here to open.selected!!.site.position), routes.plainRoutes)
+    }
+
+    @Test
+    fun `tapping the picked station again fetches nothing twice`() = runBlocking<Unit> {
+        fixes.emit(Fix(here, null, null, 0L))
+        val viewModel = viewModel()
+        viewModel.onSheetOpened()
+        viewModel.awaitOpen { it.selected != null }
+
+        viewModel.onCandidateSelected("further")
+        viewModel.awaitOpen { it.selected?.site?.id == "further" && it.routeToSelected != null }
+        viewModel.onCandidateSelected("further")
+
+        assertEquals(1, routes.plainRoutes.count { it.second == further.position })
+        assertEquals(road, viewModel.awaitOpen { it.selected?.site?.id == "further" }.routeToSelected)
+    }
+
+    @Test
+    fun `a station no road leads to stays without one`() = runBlocking<Unit> {
+        routes = FakeRouteSiteSource(null, emptyList())
+        fixes.emit(Fix(here, null, null, 0L))
+        val viewModel = viewModel()
+        viewModel.onSheetOpened()
+        viewModel.awaitOpen { it.selected != null }
+
+        viewModel.onCandidateSelected("further")
+
+        assertEquals(null, viewModel.awaitOpen { it.selected?.site?.id == "further" }.routeToSelected)
+        assertEquals(1, routes.plainRoutes.count { it.second == further.position })
+    }
+
+    @Test
+    fun `reopening the sheet is back on the nearest and its road`() = runBlocking<Unit> {
+        fixes.emit(Fix(here, null, null, 0L))
+        val viewModel = viewModel()
+        viewModel.onSheetOpened()
+        viewModel.awaitOpen { it.selected != null }
+        viewModel.onCandidateSelected("further")
+        viewModel.awaitOpen { it.selected?.site?.id == "further" && it.routeToSelected != null }
+
+        viewModel.onSheetClosed()
+        viewModel.onSheetOpened()
+
+        val reopened = viewModel.awaitOpen { it.routeToSelected != null }
+        assertEquals(here to reopened.selected!!.site.position, routes.plainRoutes.last())
+        assertTrue(reopened.selected.site.id != "further")
     }
 
     @Test

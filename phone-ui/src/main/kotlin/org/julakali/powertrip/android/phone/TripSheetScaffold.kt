@@ -23,10 +23,10 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.rememberBottomSheetScaffoldState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.Composable
 import org.julakali.powertrip.android.phone.theme.PowerTripMotion
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -56,7 +56,7 @@ fun TripSheetScaffold(
     onLayoutChanged: (TripListLayout) -> Unit,
     onReplan: () -> Unit,
     onOpenStop: (PlannedStop) -> Unit,
-    onSendToMaps: (String) -> Unit,
+    onStartNavigation: () -> Unit,
     /** How far the map's floating buttons reach up from the bottom edge; 0 when none are shown. */
     floatingControlsHeight: Dp,
     viewModel: TripViewModel = koinViewModel(),
@@ -155,12 +155,8 @@ fun TripSheetScaffold(
                                     plan = trip.plan,
                                     startSocPercent = trip.startSocPercent,
                                     layout = layout,
-                                    selection = trip.selection,
-                                    onToggleSelecting = viewModel::onSectionSelectingToggled,
-                                    onPickPoint = viewModel::onSectionPointPicked,
-                                    onSectionSent = viewModel::onSectionSent,
                                     onOpenStop = onOpenStop,
-                                    onSendToMaps = { onSendToMaps(trip.mapsUrl) },
+                                    onStartNavigation = onStartNavigation,
                                     socEditing = socEditing,
                                     modifier = Modifier.weight(1f),
                                 )

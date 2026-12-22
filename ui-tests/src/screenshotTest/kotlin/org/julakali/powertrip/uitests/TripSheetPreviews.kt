@@ -21,26 +21,31 @@ import org.julakali.powertrip.shared.ui.TripUiState
 import androidx.compose.foundation.layout.Column
 import org.julakali.powertrip.android.phone.headerLine
 import org.julakali.powertrip.shared.domain.RouteSegment
-import org.julakali.powertrip.shared.domain.SectionSelection
 import org.julakali.powertrip.shared.domain.TripPlan
 
 @Composable
-private fun Sheet(layout: TripListLayout, selection: SectionSelection = SectionSelection(), plan: TripPlan = SamplePlan) {
+private fun Sheet(
+    layout: TripListLayout,
+    plan: TripPlan = SamplePlan,
+    withNavigation: Boolean = false,
+) {
     SheetBox {
         TripSheetContent(
             plan = plan,
             startSocPercent = 80.0,
             layout = layout,
-            selection = selection,
-            onToggleSelecting = {},
-            onPickPoint = {},
-            onSectionSent = {},
             onOpenStop = {},
-            onSendToMaps = {},
             socEditing = SocEditing(null, null, false, {}, {}, {}, {}, {}, {}, {}, {}),
+            onStartNavigation = if (withNavigation) ({}) else null,
         )
     }
 }
+
+@PreviewTest
+@Preview(name = "trip-sheet-start-light", locale = "de", showBackground = true)
+@Preview(name = "trip-sheet-start-dark", locale = "de", showBackground = true, uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES)
+@Composable
+fun TripSheetWithStart() = Sheet(TripListLayout.LIST, withNavigation = true)
 
 @PreviewTest
 @Preview(locale = "de", showBackground = true)
@@ -64,11 +69,6 @@ fun TripSheetListWithTemperatures() = Sheet(
         ),
     ),
 )
-
-@PreviewTest
-@Preview(locale = "de", showBackground = true)
-@Composable
-fun TripSheetListSectionPicked() = Sheet(TripListLayout.LIST, SectionSelection(selecting = true, a = 1, b = 2))
 
 @PreviewTest
 @Preview(locale = "de", showBackground = true)
@@ -123,11 +123,6 @@ fun DestinationHeaderWithPlan() {
 @Preview(locale = "de", showBackground = true, backgroundColor = 0xFF121212, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 fun TripSheetListDark() = Sheet(TripListLayout.LIST)
-
-@PreviewTest
-@Preview(locale = "de", showBackground = true, backgroundColor = 0xFF121212, uiMode = Configuration.UI_MODE_NIGHT_YES)
-@Composable
-fun TripSheetListSectionPickedDark() = Sheet(TripListLayout.LIST, SectionSelection(selecting = true, a = 1, b = 2))
 
 @PreviewTest
 @Preview(locale = "de", showBackground = true, backgroundColor = 0xFF121212, uiMode = Configuration.UI_MODE_NIGHT_YES)

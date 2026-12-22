@@ -3,10 +3,6 @@ package org.julakali.powertrip.uitests.phoneapp
 import android.Manifest
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
-import com.google.android.gms.dynamic.IObjectWrapper
-import com.google.android.gms.dynamic.ObjectWrapper
-import com.google.android.gms.maps.CameraUpdateFactory
-import com.google.android.gms.maps.internal.ICameraUpdateFactoryDelegate
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -56,7 +52,6 @@ import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
 import org.koin.dsl.module
 import org.robolectric.Shadows
-import java.lang.reflect.Proxy
 
 /**
  * The production Koin graph with every world-facing data source faked: the phone sits
@@ -85,7 +80,6 @@ class PhoneAppHarness {
             Manifest.permission.ACCESS_FINE_LOCATION,
             Manifest.permission.ACCESS_COARSE_LOCATION,
         )
-        stubCameraUpdates()
         startKoin {
             androidContext(app)
             allowOverride(true)
@@ -122,19 +116,6 @@ class PhoneAppHarness {
         single { DatabaseFactory(androidContext()) }
     }
 
-    /**
-     * The map never renders under Robolectric, so the SDK never installs the
-     * factory behind [CameraUpdateFactory]; the camera code would NPE on the
-     * first fix. Opaque tokens keep it happy — nothing ever unwraps them.
-     */
-    private fun stubCameraUpdates() {
-        val delegate = Proxy.newProxyInstance(
-            ICameraUpdateFactoryDelegate::class.java.classLoader,
-            arrayOf(ICameraUpdateFactoryDelegate::class.java),
-        ) { _, method, _ -> if (method.returnType == IObjectWrapper::class.java) ObjectWrapper.wrap(Any()) else null }
-        CameraUpdateFactory.zza(delegate as ICameraUpdateFactoryDelegate)
-    }
-
     private fun along(fraction: Double) = LatLon(
         hamburg.lat + (muenchen.lat - hamburg.lat) * fraction,
         hamburg.lon + (muenchen.lon - hamburg.lon) * fraction,
@@ -162,6 +143,8 @@ private fun straightLine(from: LatLon, to: LatLon): Route {
 }
 
 private class StraightLineRouteSiteSource(private val sites: List<ChargeSite>) : RouteSiteSource {
+    override suspend fun route(from: LatLon, to: LatLon): Route = straightLine(from, to)
+
     override suspend fun routeWithSites(
         from: LatLon,
         to: LatLon,

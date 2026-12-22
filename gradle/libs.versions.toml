@@ -24,13 +24,17 @@ composeBom = "2026.09.00"
 coreKtx = "1.19.0"
 lifecycle = "2.11.0"
 playServicesLocation = "21.4.0"
-playServicesMaps = "20.0.0"
-mapsCompose = "8.6.0"
+ferrostar = "0.61.0"
+desugarJdkLibs = "2.1.5"
+# The version ferrostar's core brings at runtime.
+okhttp = "5.3.2"
+# The version ferrostar's ui-maplibre is built against.
+maplibreCompose = "0.13.0"
 composeCache = "3.0.1"
 aboutLibraries = "15.2.0"
 skie = "0.10.15"
 
-powertripApi = "0.19.0"
+powertripApi = "0.23.0"
 
 # UI tests (:ui-tests)
 screenshot = "0.0.1-alpha15"
@@ -128,8 +132,14 @@ compose-cache = { module = "de.charlex.compose:compose-cache", version.ref = "co
 # Open-source licence list; the Gradle plugin generates the data at build time.
 aboutlibraries-compose-m3 = { module = "com.mikepenz:aboutlibraries-compose-m3", version.ref = "aboutLibraries" }
 
-maps-compose = { module = "com.google.maps.android:maps-compose", version.ref = "mapsCompose" }
-play-services-maps = { module = "com.google.android.gms:play-services-maps", version.ref = "playServicesMaps" }
+# Map and turn-by-turn navigation: MapLibre draws, Ferrostar navigates.
+maplibre-compose = { module = "org.maplibre.compose:maplibre-compose", version.ref = "maplibreCompose" }
+ferrostar-core = { module = "com.stadiamaps.ferrostar:core", version.ref = "ferrostar" }
+ferrostar-ui-compose = { module = "com.stadiamaps.ferrostar:ui-compose", version.ref = "ferrostar" }
+# Ferrostar is built with core library desugaring and demands it of the app.
+desugar-jdk-libs = { module = "com.android.tools:desugar_jdk_libs", version.ref = "desugarJdkLibs" }
+okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }
+ferrostar-ui-maplibre = { module = "com.stadiamaps.ferrostar:ui-maplibre", version.ref = "ferrostar" }
 
 play-services-location = { module = "com.google.android.gms:play-services-location", version.ref = "playServicesLocation" }
 

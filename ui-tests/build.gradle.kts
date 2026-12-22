@@ -69,12 +69,11 @@ dependencies {
     screenshotTestImplementation(libs.androidx.compose.ui.tooling)
 
     testImplementation(libs.junit4)
+    testImplementation(libs.okhttp)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.androidx.test.ext.junit)
     testImplementation(libs.androidx.compose.ui.test.junit4)
     testImplementation(libs.androidx.compose.ui.test.manifest)
     testImplementation(libs.androidx.activity.compose)
-    // The PhoneApp flow test stubs CameraUpdateFactory; the map SDK itself never starts under Robolectric.
-    testImplementation(libs.play.services.maps)
 }

@@ -20,19 +20,10 @@ class TripMapsUrlTest {
     )
 
     @Test
-    fun withoutSelection_theWholeTripGoes_stopsAsWaypoints() {
+    fun theWholeTripGoes_stopsAsWaypoints() {
         assertEquals(
             MapsHandoff.directionsUrl(origin = null, destination = munich, waypoints = listOf(stopA, stopB)),
-            plan.mapsUrl(start, SectionSelection()),
-        )
-    }
-
-    @Test
-    fun aPickedSection_endsAtItsLaterPoint_withItsFirstPointAsWaypoint() {
-        val selection = SectionSelection(selecting = true).picked(2).picked(1)
-        assertEquals(
-            MapsHandoff.directionsUrl(origin = null, destination = stopB, waypoints = listOf(stopA)),
-            plan.mapsUrl(start, selection),
+            plan.mapsUrl(),
         )
     }
 
@@ -40,22 +31,7 @@ class TripMapsUrlTest {
     fun appleMaps_getsTheSameStopsAsWaypoints() {
         assertEquals(
             MapsHandoff.appleDirectionsUrl(destination = munich, waypoints = listOf(stopA, stopB)),
-            plan.mapsUrl(start, SectionSelection(), NavigationApp.APPLE_MAPS),
-        )
-    }
-
-    @Test
-    fun aHalfPickedSection_sendsTheWholeTrip() {
-        val selection = SectionSelection(selecting = true).picked(1)
-        assertEquals(plan.mapsUrl(start, SectionSelection()), plan.mapsUrl(start, selection))
-    }
-
-    @Test
-    fun theStartIsNeverAWaypoint() {
-        val selection = SectionSelection(selecting = true).picked(0).picked(3)
-        assertEquals(
-            MapsHandoff.directionsUrl(origin = null, destination = munich, waypoints = listOf(stopA, stopB)),
-            plan.mapsUrl(null, selection),
+            plan.mapsUrl(NavigationApp.APPLE_MAPS),
         )
     }
 

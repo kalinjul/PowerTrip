@@ -14,8 +14,9 @@ class RefreshChargeStopsInteractor : Interactor<Params, Unit>
 class MapChargersObserver : SubjectInteractor<Params, List<MapCharger>>  // phone map, with live availability
 class RefreshMapChargersInteractor : Interactor<Params, Unit>
 class RefreshChargerAvailabilityInteractor : Interactor<Params, Unit>
-class ChargeNowObserver : SubjectInteractor<Params, ChargeNowResult?>    // best 3, nearest first; relax ladder: power → networks → distance
-class RefreshChargeNowInteractor : Interactor<Params, Unit>
+class ChargeNowObserver : SubjectInteractor<Params, ChargeNowResult?>    // best 3 with a free point, nearest first, each with its live availability; Params.along: only what lies ahead on that route
+class RefreshChargeNowInteractor : Interactor<Params, Unit>             // sites and live state, around a position or ahead on Params.along
+class RouteToChargerInteractor : Interactor<Params, Route?>                // the road to a picked charger, no sites searched
 
 // Trips
 class DestinationSearchObserver : SubjectInteractor<Params, DestinationSearch>
@@ -25,6 +26,7 @@ class CommitTripInteractor : Interactor<Params, CommittedTrip>             // "A
 class ReplanCommittedTripInteractor : Interactor<Params, TripPlanResult?>  // plans the active route anew and commits it
 class DismissPlannedTripInteractor : Interactor<Unit, Unit>
 class EndTripInteractor : Interactor<Unit, Unit>
+class RestoreTripInteractor : Interactor<CommittedTrip, Unit>              // "Undo" after ending: the trip is active again as it was
 class RefreshTripSitesInteractor : Interactor<Unit, Unit>                  // refills the store along the trips' routes, gives the stops its sites, marks the ones it lacks
 
 // Garage and catalog

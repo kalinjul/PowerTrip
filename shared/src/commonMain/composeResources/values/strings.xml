@@ -130,8 +130,9 @@
     <string name="home_pill_charge_now">Charge now</string>
     <string name="home_pill_active_route">Active route</string>
     <string name="active_route_title">Active route</string>
-    <string name="active_route_end">End navigation</string>
-    <string name="active_route_ended">Navigation ended</string>
+    <string name="active_route_end">End trip</string>
+    <string name="active_route_ended">Trip ended</string>
+    <string name="active_route_undo">Undo</string>
     <string name="active_route_replanned">Route replanned from here</string>
     <string name="active_route_show_on_map">Show on map</string>
     <string name="soc_dialog_car_silent">Your car isn't reporting its battery level. Pick the current value to replan the route from here.</string>
@@ -144,7 +145,6 @@
     <string name="home_no_position">No location — check location and permission</string>
     <string name="map_my_location">Center on my location</string>
     <string name="map_compass">Point map north</string>
-    <string name="map_missing_key">No map: no Google Maps key is configured.</string>
     <string name="map_loading_sites">Loading charging stations</string>
     <string name="map_out_of_order">Out of order</string>
     <string name="map_zoom_hint">Zoom in to see chargers</string>
@@ -230,14 +230,10 @@
     <string name="trip_layout_tiles">Show as tiles</string>
     <string name="trip_layout_list">Show as list</string>
     <string name="trip_send_maps">Send to Maps</string>
-    <string name="trip_select_section">Select section</string>
-    <string name="trip_select_cancel">Cancel</string>
-    <string name="trip_section_hint">Tap the start and end of the section</string>
     <string name="trip_dep_now_unknown">Battery level unknown</string>
     <string name="trip_arr">Arrival %1$s · %2$d%</string>
     <string name="trip_send_stop">Send %1$s to Maps</string>
     <string name="trip_summary_charging">%1$s charging</string>
-    <string name="trip_section_hint_second">Now tap the end point</string>
     <string name="trip_start">Start</string>
     <string name="trip_temperature">%1$d °C</string>
     <string name="trip_destination">Destination</string>
@@ -264,6 +260,9 @@
     <string name="plan_result_distance">%1$s km</string>
     <string name="cn_navigate">Start navigation to %1$s</string>
     <string name="cn_more">More nearby</string>
+    <string name="cn_subtitle_route">Next chargers on your route</string>
+    <string name="cn_empty_route">No fast chargers on the next 100 km of your route.</string>
+    <string name="cn_more_route">Further along</string>
     <string name="cn_close">Close charge now</string>
 
     <!-- Phone: garage -->
@@ -376,4 +375,23 @@
     <!-- iOS only: wording that differs from Android (CarPlay, no drawer) -->
     <string name="ios_ok">OK</string>
     <string name="ios_done">Done</string>
+    <string name="nav_start">Start</string>
+    <string name="nav_stops">Show the stops</string>
+    <string name="nav_finding_route">Finding the route…</string>
+    <string name="nav_no_route">No route found. Check your connection and try again.</string>
+    <string name="nav_no_position">No position yet. Navigation starts once your location is known.</string>
+    <string name="nav_reroute_failed">Couldn't load the new route. Still following the old one.</string>
+    <string name="nav_dismiss">Dismiss</string>
+    <string name="nav_retry">Try again</string>
+    <string name="nav_stop_reached">Stop reached</string>
+    <string name="nav_charge_until">Charge to %1$d% · until about %2$s</string>
+    <string name="nav_continue">Continue</string>
+    <string name="nav_continue_here">Continue here</string>
+    <string name="nav_arrived">You have arrived</string>
+    <string name="nav_drop_charger">Remove this charger</string>
+    <string name="nav_charger_dropped">Charger removed, back on your trip</string>
+    <string name="nav_then_to">Then on to %1$s</string>
+    <string name="nav_show_route">Show the whole route</string>
+    <string name="nav_mute">Mute the directions</string>
+    <string name="nav_unmute">Unmute the directions</string>
 </resources>

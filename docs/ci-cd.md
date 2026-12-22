@@ -34,7 +34,7 @@ as done:
 - **Swift syntax check** — `tools/check-swift.sh`. If the runner image has no
   `swiftc`, the job emits a warning annotation and passes: the check was
   never load-bearing, and a red build here would say nothing about the code.
-- **iOS app + snapshot goldens** — on a `macos-26` runner, `tools/check.sh
+- **iOS app + snapshot goldens** (switched off while GitHub hands out no `macos-26` runners) — on a `macos-26` runner, `tools/check.sh
   ios`: Kotlin/Native tests, the app and test bundles built, the snapshot
   goldens compared on the pinned Xcode and simulator. The XCUITest stays
   local; it needs the backend. Differing renders are uploaded on failure.
@@ -101,7 +101,6 @@ Actions*), except the one variable noted as such.
 | `ANDROID_KEY_ALIAS` | release | alias of the key inside the keystore |
 | `ANDROID_KEY_PASSWORD` | release | password of that key |
 | `PLAY_SERVICE_ACCOUNT_JSON` | release | the service account JSON, whole file |
-| `GOOGLE_MAPS_API_KEY` | release | Maps SDK key, goes into the manifest |
 | `CHARGEAHEAD_TOKEN` | release | API token, from `/root/chargeahead/api-token.txt` on the host |
 
 One **variable** (same page, *Variables* tab) rather than a secret, because a

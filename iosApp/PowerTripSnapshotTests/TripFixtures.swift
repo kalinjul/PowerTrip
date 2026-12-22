@@ -80,14 +80,11 @@ extension Fixtures {
         )
     }
 
-    static let noSelection = SectionSelection(selecting: false, a: nil, b: nil)
-
-    static func planned(_ plan: TripPlan = plan, selection: SectionSelection = noSelection) -> TripUiStatePlanned {
+    static func planned(_ plan: TripPlan = plan) -> TripUiStatePlanned {
         TripUiStatePlanned(
             plan: plan,
             startPosition: hamburg,
             startSocPercent: 80,
-            selection: selection,
             socInput: nil,
             arrivalSocInput: nil,
             socAskedForReplan: false
@@ -139,6 +136,6 @@ extension Fixtures {
     }
 
     static func candidate(_ site: ChargeSite, km: Double) -> ChargeNowCandidate {
-        ChargeNowCandidate(site: site, distanceKm: km, maxPowerKw: site.connectors.first?.maxPowerKw ?? 0)
+        ChargeNowCandidate(site: site, distanceKm: km, maxPowerKw: site.connectors.first?.maxPowerKw ?? 0, availability: nil)
     }
 }

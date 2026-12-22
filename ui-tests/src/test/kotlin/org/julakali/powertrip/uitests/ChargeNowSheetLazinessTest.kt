@@ -22,6 +22,11 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.julakali.powertrip.shared.resources.Res
 import org.julakali.powertrip.shared.resources.cn_navigate
+import org.julakali.powertrip.shared.resources.cn_subtitle_route
+import org.julakali.powertrip.shared.resources.fmt_available_of
+import org.julakali.powertrip.shared.domain.SiteAvailability
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onNodeWithText
 
 @OptIn(ExperimentalMaterial3Api::class)
 @RunWith(RobolectricTestRunner::class)
@@ -45,6 +50,23 @@ class ChargeNowSheetLazinessTest {
         compose.string(Res.string.cn_navigate, ""),
         substring = true,
     ).fetchSemanticsNodes().size
+
+    @Test
+    fun `a card says how many points are free, and the list says it follows the route`() {
+        val result = ChargeNowResult(
+            candidates = listOf(candidate(1).copy(availability = SiteAvailability.Live(free = 2, total = 4))),
+            relaxed = emptyList(),
+            more = listOf(candidate(2).copy(availability = SiteAvailability.Live(free = 0, total = 4))),
+        )
+        compose.setThemedContent {
+            Box(Modifier.height(600.dp)) {
+                ChargeNowSheetContent(ChargeNowUiState.Ready(result), selectedSiteId = null, onNavigate = {}, onOpen = {}, onClose = {}, alongRoute = true)
+            }
+        }
+        compose.onNodeWithText(compose.string(Res.string.fmt_available_of, 2, 4)).assertIsDisplayed()
+        compose.onNodeWithText(compose.string(Res.string.fmt_available_of, 0, 4)).assertIsDisplayed()
+        compose.onNodeWithText(compose.string(Res.string.cn_subtitle_route)).assertIsDisplayed()
+    }
 
     @Test
     fun `inside the sheet over the map too`() {

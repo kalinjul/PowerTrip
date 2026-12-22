@@ -12,7 +12,10 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.onNodeWithText
+import org.junit.Assert.assertFalse
+import org.julakali.powertrip.shared.resources.nav_start
 import androidx.compose.ui.test.performClick
 import org.julakali.powertrip.shared.ui.TripListLayout
 import org.julakali.powertrip.android.phone.SocEditing
@@ -20,7 +23,6 @@ import org.julakali.powertrip.android.phone.TripSheetContent
 import org.julakali.powertrip.android.phone.etaText
 import org.julakali.powertrip.shared.domain.PlannedStop
 import org.julakali.powertrip.shared.domain.RouteSegment
-import org.julakali.powertrip.shared.domain.SectionSelection
 import org.julakali.powertrip.shared.domain.TripPlan
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -34,10 +36,6 @@ import org.julakali.powertrip.shared.resources.Res
 import org.julakali.powertrip.shared.resources.garage_kw
 import org.julakali.powertrip.shared.resources.garage_percent
 import org.julakali.powertrip.shared.resources.trip_duration_minutes
-import org.julakali.powertrip.shared.resources.trip_section_hint
-import org.julakali.powertrip.shared.resources.trip_select_cancel
-import org.julakali.powertrip.shared.resources.trip_select_section
-import org.julakali.powertrip.shared.resources.trip_send_maps
 import org.julakali.powertrip.shared.resources.trip_start
 import org.julakali.powertrip.shared.resources.trip_temperature
 import org.julakali.powertrip.shared.resources.trip_tile_arrival
@@ -51,12 +49,9 @@ class TripSheetContentTest {
 
     private class Calls {
         var openedStop: PlannedStop? = null
-        var pickedPoint: Int? = null
         var editStartSoc = false
         var editArrivalSoc = false
-        var sentToMaps = false
-        var sectionSent = false
-        var toggledSelecting = false
+        var startedNavigation = false
         var startSocTyped: String? = null
         var arrivalSocTyped: String? = null
     }
@@ -64,9 +59,9 @@ class TripSheetContentTest {
     private fun sheet(
         plan: TripPlan = Fixtures.plan,
         layout: TripListLayout = TripListLayout.LIST,
-        selection: SectionSelection = SectionSelection(),
         socInput: String? = null,
         arrivalSocInput: String? = null,
+        withNavigation: Boolean = false,
     ): Calls {
         val calls = Calls()
         compose.setThemedContent {
@@ -75,12 +70,8 @@ class TripSheetContentTest {
                     plan = plan,
                     startSocPercent = 26.0,
                     layout = layout,
-                    selection = selection,
-                    onToggleSelecting = { calls.toggledSelecting = true },
-                    onPickPoint = { calls.pickedPoint = it },
-                    onSectionSent = { calls.sectionSent = true },
                     onOpenStop = { calls.openedStop = it },
-                    onSendToMaps = { calls.sentToMaps = true },
+                    onStartNavigation = if (withNavigation) ({ calls.startedNavigation = true }) else null,
                     socEditing = SocEditing(
                         socInput = socInput,
                         arrivalSocInput = arrivalSocInput,
@@ -101,6 +92,19 @@ class TripSheetContentTest {
     }
 
     private val stops get() = Fixtures.plan.stops
+
+    @Test
+    fun `start begins our own navigation`() {
+        val calls = sheet(withNavigation = true)
+        compose.onNodeWithText(compose.string(Res.string.nav_start)).performClick()
+        assertTrue(calls.startedNavigation)
+    }
+
+    @Test
+    fun `a trip that is driven already has no start`() {
+        sheet()
+        compose.onNodeWithText(compose.string(Res.string.nav_start)).assertDoesNotExist()
+    }
 
     // LIST
 
@@ -233,47 +237,6 @@ class TripSheetContentTest {
         assertEquals("30", calls.arrivalSocTyped)
     }
 
-    @Test
-    fun `in section mode a stop tap picks the point instead of opening it`() {
-        val calls = sheet(selection = SectionSelection(selecting = true))
-        compose.onNodeWithText("Ionity").performClick()
-        assertEquals(1, calls.pickedPoint)
-        assertNull(calls.openedStop)
-    }
-
-    @Test
-    fun `the section hint shows while selecting`() {
-        sheet(selection = SectionSelection(selecting = true))
-        compose.onNodeWithText(compose.string(Res.string.trip_section_hint)).assertIsDisplayed()
-    }
-
-    @Test
-    fun `no section hint outside selection`() {
-        sheet()
-        compose.onNodeWithText(compose.string(Res.string.trip_section_hint)).assertDoesNotExist()
-    }
-
-    @Test
-    fun `send to maps hands over the trip and ends the section`() {
-        val calls = sheet()
-        compose.onNodeWithText(compose.string(Res.string.trip_send_maps)).performClick()
-        assertTrue(calls.sentToMaps)
-        assertTrue(calls.sectionSent)
-    }
-
-    @Test
-    fun `the section button toggles selecting`() {
-        val calls = sheet()
-        compose.onNodeWithText(compose.string(Res.string.trip_select_section)).performClick()
-        assertTrue(calls.toggledSelecting)
-    }
-
-    @Test
-    fun `while selecting the section button reads cancel`() {
-        sheet(selection = SectionSelection(selecting = true))
-        compose.onNodeWithText(compose.string(Res.string.trip_select_cancel)).assertIsDisplayed()
-    }
-
     // TILES
 
     @Test
@@ -295,9 +258,8 @@ class TripSheetContentTest {
     }
 
     @Test
-    fun `tiles keep the action row`() {
-        sheet(layout = TripListLayout.TILES)
-        compose.onNodeWithText(compose.string(Res.string.trip_send_maps)).assertIsDisplayed()
-        compose.onNodeWithText(compose.string(Res.string.trip_select_section)).assertIsDisplayed()
+    fun `tiles keep the start button`() {
+        sheet(layout = TripListLayout.TILES, withNavigation = true)
+        compose.onNodeWithText(compose.string(Res.string.nav_start)).assertIsDisplayed()
     }
 }

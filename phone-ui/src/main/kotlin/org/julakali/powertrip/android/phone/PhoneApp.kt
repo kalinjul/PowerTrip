@@ -1,5 +1,11 @@
 package org.julakali.powertrip.android.phone
 
+import org.julakali.powertrip.shared.resources.nav_charger_dropped
+import androidx.activity.compose.LocalActivity
+import org.julakali.powertrip.shared.resources.nav_arrived
+import org.julakali.powertrip.shared.resources.active_route_undo
+import org.julakali.powertrip.shared.ui.TripNavigationEvent
+import androidx.compose.material3.SnackbarDuration
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,12 +20,11 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material3.rememberStandardBottomSheetState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -27,8 +32,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import org.julakali.powertrip.shared.ChargeStopFormatter
-import org.julakali.powertrip.shared.domain.MapsHandoff
 import org.julakali.powertrip.shared.domain.ChargeFilters
 import org.julakali.powertrip.shared.domain.ChargeMode
 import org.julakali.powertrip.shared.domain.ChargeStop
@@ -44,12 +47,12 @@ import org.julakali.powertrip.shared.ui.ActiveRouteViewModel
 import org.julakali.powertrip.shared.ui.ChargeNowSheetUiState
 import org.julakali.powertrip.shared.ui.ChargeNowViewModel
 import org.julakali.powertrip.shared.domain.ChargeNowCandidate
+import org.julakali.powertrip.shared.ui.TripNavigationViewModel
 import org.julakali.powertrip.shared.ui.TripViewModel
 import org.koin.androidx.compose.koinViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import java.time.LocalTime
-import kotlin.math.roundToInt
 import org.julakali.powertrip.shared.Texts
 import org.julakali.powertrip.shared.resources.Res
 import org.julakali.powertrip.shared.resources.active_route_ended
@@ -57,10 +60,8 @@ import org.julakali.powertrip.shared.resources.garage_added
 import org.julakali.powertrip.shared.resources.plan_failed_no_connection
 import org.julakali.powertrip.shared.resources.plan_vehicle_missing
 import org.julakali.powertrip.shared.resources.plan_vehicle_missing_action
-import org.julakali.powertrip.shared.resources.trip_maps_sent
 import org.julakali.powertrip.shared.resources.trip_stop_times
 import org.jetbrains.compose.resources.getString
-import org.julakali.powertrip.shared.resources.phone_detail_no_navigation
 import org.julakali.powertrip.android.phone.components.garageActionVisuals
 
 /**
@@ -78,6 +79,7 @@ fun PhoneApp(librariesRes: Int) {
     val searchViewModel: SearchViewModel = koinViewModel()
     val activeRouteViewModel: ActiveRouteViewModel = koinViewModel()
     val chargeNowViewModel: ChargeNowViewModel = koinViewModel()
+    val tripNavigationViewModel: TripNavigationViewModel = koinViewModel()
 
     val phoneAppUi by phoneAppViewModel.uiState.collectAsStateWithLifecycle()
     val drawerUi by drawerViewModel.uiState.collectAsStateWithLifecycle()
@@ -85,6 +87,7 @@ fun PhoneApp(librariesRes: Int) {
     val searchUi by searchViewModel.uiState.collectAsStateWithLifecycle()
     val committedUi by activeRouteViewModel.uiState.collectAsStateWithLifecycle()
     val chargeNowUi by chargeNowViewModel.uiState.collectAsStateWithLifecycle()
+    val navigationUi by tripNavigationViewModel.uiState.collectAsStateWithLifecycle()
     val chargeNowOpen = chargeNowUi as? ChargeNowSheetUiState.Open
     val sheet = tripUi as? TripUiState.Sheet
     val planned = sheet as? TripUiState.Planned
@@ -95,6 +98,8 @@ fun PhoneApp(librariesRes: Int) {
     val activeRouteOnMap = committedUi.trip?.takeIf { committedUi.shownOnMap && sheet == null }
 
     val context = LocalContext.current
+    val activity = LocalActivity.current
+    val stepAside: () -> Unit = remember(activity) { { activity?.moveTaskToBack(true) } }
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     val drawerState = rememberDrawerState(DrawerValue.Closed)
@@ -111,13 +116,36 @@ fun PhoneApp(librariesRes: Int) {
         scope.launch { sheetState.partialExpand() }
     }
 
-    fun openInMaps(link: String): Boolean =
-        context.openMapsLink(link).also { opened ->
-            if (!opened) snackbar.show(scope, Texts.string(Res.string.phone_detail_no_navigation))
+    fun offerUndo(message: String) {
+        scope.launch {
+            val result = snackbar.showSnackbar(message, actionLabel = Texts.string(Res.string.active_route_undo), duration = SnackbarDuration.Long)
+            if (result == SnackbarResult.ActionPerformed) tripNavigationViewModel.undoEnd()
         }
+    }
 
-    fun sendToMaps(link: String) {
-        if (openInMaps(link)) snackbar.show(scope, Texts.string(Res.string.trip_maps_sent))
+    // Ends the drive and its trip in one; a mis-tap on the map's ✕ is one "Undo" away.
+    fun endTrip() {
+        tripNavigationViewModel.end()
+        offerUndo(Texts.string(Res.string.active_route_ended))
+    }
+
+    // On the way to a picked charger the ✕ gives up the charger first; the trip behind it stays.
+    fun endDriving() {
+        if (navigationUi.chargerFirst && navigationUi.atStop == null) {
+            tripNavigationViewModel.dropCharger()
+            offerUndo(Texts.string(Res.string.nav_charger_dropped))
+        } else {
+            endTrip()
+        }
+    }
+
+    val navigationEvent by tripNavigationViewModel.event.collectAsStateWithLifecycle()
+    LaunchedEffect(navigationEvent) {
+        when (navigationEvent) {
+            null -> return@LaunchedEffect
+            TripNavigationEvent.Arrived -> snackbar.show(scope, Texts.string(Res.string.nav_arrived))
+        }
+        tripNavigationViewModel.onEventHandled()
     }
 
     LocationHandshakeEffects(phoneAppViewModel, onSettled = homeViewModel::onLocateRequested)
@@ -147,6 +175,10 @@ fun PhoneApp(librariesRes: Int) {
         },
         onOpenGarage = { navigator.openFromRoot(Garage) },
         onCommitted = { navigator.openFromRoot(ActiveRoute) },
+        onStarted = {
+            navigator.openFromRoot(Home)
+            tripNavigationViewModel.start()
+        },
     )
 
     PhoneAppDrawer(
@@ -166,17 +198,18 @@ fun PhoneApp(librariesRes: Int) {
             // Same destination, today's settings; the charge level is asked for unless the car reports it.
             onReplan = tripViewModel::onReplanRequested,
             onOpenStop = { stop -> homeViewModel.onSiteSelected(stop.site) },
-            // Sending is committing: the plan becomes the active route, whose page is confirmation enough.
-            onSendToMaps = { url ->
-                if (openInMaps(url)) tripViewModel.commit()
-            },
+            onStartNavigation = tripViewModel::start,
             floatingControlsHeight = floatingControlsHeight,
             viewModel = tripViewModel,
         ) { peek ->
             ChargeNowSheetScaffold(
                 uiState = chargeNowUi,
                 onClose = chargeNowViewModel::onSheetClosed,
-                onNavigate = { candidate -> sendToMaps(MapsHandoff.navigateUrl(candidate.site.position)) },
+                // The pick is driven to first; a trip under way goes on from there.
+                onNavigate = { candidate ->
+                    chargeNowViewModel.onSheetClosed()
+                    tripNavigationViewModel.startTo(candidate.site)
+                },
                 onOpen = ::openCandidate,
                 suspended = searchUi.expanded,
             ) {
@@ -185,7 +218,8 @@ fun PhoneApp(librariesRes: Int) {
                 HomeRoute(
                     hasPermission = phoneAppUi.hasLocationPermission,
                     planningInProgress = tripUi is TripUiState.Planning,
-                    trip = planned?.plan ?: activeRouteOnMap?.plan,
+                    // A drive draws its own route.
+                    trip = planned?.plan ?: activeRouteOnMap?.plan?.takeUnless { navigationUi.driving },
                     activeRouteOnMap = activeRouteOnMap != null,
                     destination = sheet?.destination ?: activeRouteOnMap?.plan?.destination,
                     // The fit runs the moment the trip appears; the sheet is still rising then.
@@ -198,7 +232,7 @@ fun PhoneApp(librariesRes: Int) {
                     onRequestPermission = phoneAppViewModel::onLocationPermissionRequested,
                     onLocate = phoneAppViewModel::onLocateRequested,
                     onSettings = { scope.launch { drawerState.open() } },
-                    onChargeNow = chargeNowViewModel::onSheetOpened,
+                    onChargeNow = { if (navigationUi.driving) chargeNowViewModel.onSheetOpenedWhileDriving() else chargeNowViewModel.onSheetOpened() },
                     activeRouteEnabled = committedUi.trip != null,
                     onActiveRoute = { navigator.openFromRoot(ActiveRoute) },
                     onStopTapped = { index ->
@@ -206,7 +240,7 @@ fun PhoneApp(librariesRes: Int) {
                     },
                     // A stop opened from the active route, on its page or the map, belongs to the committed plan.
                     tripLineFor = { selected ->
-                        val committed = activeRouteOnMap ?: committedUi.trip?.takeIf { navigator.backStack.lastOrNull() == ActiveRoute }
+                        val committed = activeRouteOnMap ?: committedUi.trip?.takeIf { navigator.onCommittedTripPage }
                         if (committed != null) {
                             committed.plan.stopLine(context, selected, committed.departureTime())
                         } else {
@@ -217,16 +251,29 @@ fun PhoneApp(librariesRes: Int) {
                     onPick = tripViewModel::plan,
                     // Only takes the committed route off the map; the trip stays under way.
                     onClearTrip = if (activeRouteOnMap != null) activeRouteViewModel::onMapHidden else tripViewModel::clear,
-                    // Navigating to one of the plan's stops is committing, as sending the plan is.
-                    onOpenMaps = { stop, link ->
-                        val ofPlan = navigator.backStack.lastOrNull() != ActiveRoute &&
+                    // Navigating to one of the plan's stops starts the trip; any other charger is driven to first.
+                    onNavigateTo = { stop ->
+                        val ofPlan = !navigator.onCommittedTripPage &&
                             planned?.plan?.stops?.any { it.site.id == stop.site.id } == true
-                        if (openInMaps(link) && ofPlan) tripViewModel.commit()
+                        chargeNowViewModel.onSheetClosed()
+                        if (ofPlan) {
+                            tripViewModel.start()
+                        } else {
+                            navigator.openFromRoot(Home)
+                            tripNavigationViewModel.startTo(stop.site)
+                        }
                     },
                     onFloatingControlsHeight = { floatingControlsHeight = it },
                     chargeNow = chargeNowOpen,
                     onCandidateTapped = { candidate -> chargeNowViewModel.onCandidateSelected(candidate.site.id) },
                     onCandidateOpened = ::openCandidate,
+                    drivingTo = navigationUi.target?.takeIf { navigationUi.driving },
+                    atStop = navigationUi.atStop,
+                    chargerFirst = navigationUi.chargerFirst,
+                    onDriveFix = tripNavigationViewModel::onDriveFix,
+                    onContinueDriving = tripNavigationViewModel::continueDrive,
+                    onEndDriving = ::endDriving,
+                    onShowStops = { navigator.openFromRoot(ActiveRoute) },
                     // No scaffold padding: the map draws under the status bar.
                     modifier = Modifier
                         .fillMaxSize()
@@ -242,10 +289,19 @@ fun PhoneApp(librariesRes: Int) {
         preferredNetworkCount = drawerUi.preferredNetworkCount,
         onCarAdded = { preset -> snackbar.show(scope, Texts.string(Res.string.garage_added, preset.name)) },
         onOpenStop = { stop -> homeViewModel.onSiteSelected(stop.site) },
-        onSendToMaps = ::sendToMaps,
-        onTripEnded = { snackbar.show(scope, Texts.string(Res.string.active_route_ended)) },
+        onTripEnded = ::endTrip,
         activeRouteTitle = activeRouteTitle,
         onShowActiveRouteOnMap = activeRouteViewModel::onShowOnMap,
+        atStop = navigationUi.atStop,
+        onContinueDriving = tripNavigationViewModel::continueDrive,
+        onStartNavigation = if (navigationUi.driving) {
+            null
+        } else {
+            {
+                navigator.openFromRoot(Home)
+                tripNavigationViewModel.start()
+            }
+        },
         modifier = Modifier.fillMaxSize(),
     )
 
@@ -257,6 +313,8 @@ fun PhoneApp(librariesRes: Int) {
             drawerState.isOpen -> null
             searchUi.expanded -> searchViewModel::onClosed
             chargeNowOpen != null -> chargeNowViewModel::onSheetClosed
+            // Back would close the app and the drive with it; it only steps out of the way.
+            navigationUi.driving -> stepAside
             planned != null && sheetState.currentValue == SheetValue.Expanded -> ::collapseTripSheet
             sheet != null -> tripViewModel::clear
             activeRouteOnMap != null -> activeRouteViewModel::onMapHidden
@@ -300,6 +358,7 @@ private fun TripEventEffect(
     onSheetReady: () -> Unit,
     onOpenGarage: () -> Unit,
     onCommitted: () -> Unit,
+    onStarted: () -> Unit,
 ) {
     val event by viewModel.event.collectAsStateWithLifecycle()
 
@@ -315,6 +374,7 @@ private fun TripEventEffect(
             }
             TripEvent.NoConnection -> snackbar.show(scope, getString(Res.string.plan_failed_no_connection))
             TripEvent.TripCommitted -> onCommitted()
+            TripEvent.TripStarted -> onStarted()
         }
         viewModel.onEventHandled()
     }

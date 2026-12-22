@@ -131,6 +131,26 @@ class TripViewModelTest {
     }
 
     @Test
+    fun `sending to maps commits the trip and says so`() = runBlocking {
+        val viewModel = planned(feature(carSoc = null))
+
+        viewModel.commit()
+
+        assertEquals(TripEvent.TripCommitted, withTimeout(5_000) { viewModel.event.first { it == TripEvent.TripCommitted } })
+        assertEquals(muenchen, trips.state.value.committed?.plan?.destination)
+    }
+
+    @Test
+    fun `start commits the trip too, and asks for our own navigation`() = runBlocking {
+        val viewModel = planned(feature(carSoc = null))
+
+        viewModel.start()
+
+        assertEquals(TripEvent.TripStarted, withTimeout(5_000) { viewModel.event.first { it == TripEvent.TripStarted } })
+        assertEquals(muenchen, trips.state.value.committed?.plan?.destination)
+    }
+
+    @Test
     fun `neu planen without a car reading opens the charge-level prompt, seeded with the stored level`() = runBlocking {
         val viewModel = planned(feature(carSoc = null))
         val before = plans

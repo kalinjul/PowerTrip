@@ -23,9 +23,6 @@ val localProperties: Properties = Properties().apply {
 fun secret(propertyName: String, environmentName: String): String =
     (localProperties.getProperty(propertyName) ?: System.getenv(environmentName)).orEmpty().trim()
 
-/** Keys do not belong in the repository. Empty = placeholder map. */
-val googleMapsApiKey: String = secret("googleMapsApiKey", "GOOGLE_MAPS_API_KEY")
-
 /**
  * The PowerTrip backend, which the app cannot run without. Missing values
  * still build, so CI needs no secrets; the app then stops at startup.
@@ -82,10 +79,6 @@ android {
             "CHARGEAHEAD_TOKEN",
             "\"${chargeAheadToken.replace("\\", "\\\\").replace("\"", "\\\"")}\"",
         )
-
-        // The Maps SDK reads its key from the manifest, not from code.
-        manifestPlaceholders["googleMapsApiKey"] = googleMapsApiKey
-        buildConfigField("boolean", "HAS_GOOGLE_MAPS_KEY", (googleMapsApiKey.isNotEmpty()).toString())
     }
 
     signingConfigs {
@@ -127,6 +120,7 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        isCoreLibraryDesugaringEnabled = true
     }
     kotlin {
         compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) }
@@ -143,6 +137,7 @@ tasks.withType<Test>().configureEach {
 }
 
 dependencies {
+    coreLibraryDesugaring(libs.desugar.jdk.libs)
     implementation(project(":shared"))
 
     // Android Auto

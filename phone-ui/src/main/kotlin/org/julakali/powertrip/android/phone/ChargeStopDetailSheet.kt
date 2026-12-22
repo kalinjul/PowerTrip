@@ -27,7 +27,6 @@ import org.julakali.powertrip.android.phone.components.Fineprint
 import org.julakali.powertrip.android.phone.components.NetworkDot
 import org.julakali.powertrip.android.phone.components.SectionLabel
 import org.julakali.powertrip.shared.ChargeStopFormatter
-import org.julakali.powertrip.shared.domain.MapsHandoff
 import org.julakali.powertrip.shared.domain.ChargeStop
 import org.julakali.powertrip.shared.domain.LiveConnectorGroup
 import org.julakali.powertrip.shared.resources.Res
@@ -47,7 +46,7 @@ fun ChargeStopDetailSheet(
     stop: ChargeStop,
     live: List<LiveConnectorGroup>?,
     onDismiss: () -> Unit,
-    onOpenMaps: (String) -> Unit,
+    onNavigate: () -> Unit,
     /** Arrival and departure when the site is a planned stop. */
     tripLine: String? = null,
 ) {
@@ -138,7 +137,7 @@ fun ChargeStopDetailSheet(
 
         Button(
             onClick = {
-                onOpenMaps(MapsHandoff.geoUri(stop.site.position, stop.site.name))
+                onNavigate()
                 onDismiss()
             },
             shape = MaterialTheme.shapes.medium,

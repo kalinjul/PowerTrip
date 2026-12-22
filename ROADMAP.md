@@ -36,7 +36,9 @@ map-first home, an always-present search bar that plans on a pick (since
 2026-09-21; the trip itself is a sheet over the map) with charging stops from
 the shared `TripPlanner`, "Jetzt laden" (best chargers nearby with an auto-relax filter
 ladder), garage with vehicle presets and consumption slider, the active
-route (the trip last sent to Maps, kept until ended), and Google-Maps hand-off for the whole route, a section, or a single stop.
+route (the trip being driven, kept until ended or arrived), and its own
+turn-by-turn navigation; the Android phone hands nothing to Google Maps any
+more. Android Auto and iOS still do, until they navigate themselves.
 iOS has the core screens (home, plan, charge now, trip, stop detail); the
 garage view is still Android-only.
 
@@ -57,13 +59,9 @@ watch the route and its charging stops appear underneath.
 
 Still open:
 
-- **Which map — decided 2026-09-07: Google Maps Compose on Android.** The
-  key exists (`googleMapsApiKey` in `local.properties` → manifest
-  placeholder), and navigation hands off to Google Maps anyway. Without a
-  key the app says so in place of the map instead of showing Google's
-  blank grey. iOS still draws the
-  placeholder; the Maps iOS SDK needs SPM wiring and a key in
-  `Secrets.xcconfig`, and is the next iOS step.
+- **Which map — MapLibre on OpenFreeMap's styles on Android**, no key.
+  Turn-by-turn runs in the app through Ferrostar; the Google Maps hand-off
+  stays beside it. iOS still draws the placeholder.
 - **What the map shows.** Charging stops as markers is obvious. Whether
   the corridor sector, the route line, and the reachability colors
   belong on it is not.
@@ -204,3 +202,15 @@ Still open:
     and re-plans charging when the charge or the position drifts, handing
     the result to Maps; saved routes were dropped for it on 2026-09-28.
     See `docs/2026-09-22-committed-trip-roadmap.md`.
+11. **Stops on a drive that don't go to plan.** The phone drives a trip one
+    stretch at a time: reaching a stop rests the drive, "Continue" or driving
+    off plans the rest anew with the level the plan charged there. Two cases
+    are knowingly left open:
+    - *The charger is broken or taken.* The driver has no way to say so; the
+      way out today is "Charge now" from the map, which goes to another
+      charger and plans on from there.
+    - *The driver doesn't stop.* Rolling past a stop doesn't count as
+      reaching it, so guidance keeps leading back to it. A "skip this stop"
+      is missing, and so is noticing that the car left with less than the
+      plan charged: without a level from the car, the re-plan assumes the
+      planned one.

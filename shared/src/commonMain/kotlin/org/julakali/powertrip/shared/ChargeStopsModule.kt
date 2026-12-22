@@ -37,6 +37,7 @@ import org.julakali.powertrip.shared.domain.usecases.RefreshChargeStopsInteracto
 import org.julakali.powertrip.shared.domain.usecases.LiveConnectorsObserver
 import org.julakali.powertrip.shared.domain.usecases.RefreshChargerAvailabilityInteractor
 import org.julakali.powertrip.shared.domain.usecases.RefreshLiveConnectorsInteractor
+import org.julakali.powertrip.shared.domain.usecases.RouteToChargerInteractor
 import org.julakali.powertrip.shared.domain.usecases.RefreshNetworksInteractor
 import org.julakali.powertrip.shared.domain.usecases.RefreshVehicleCatalogInteractor
 import org.julakali.powertrip.shared.domain.usecases.RefreshMapChargersInteractor
@@ -45,6 +46,7 @@ import org.julakali.powertrip.shared.domain.usecases.EndTripInteractor
 import org.julakali.powertrip.shared.domain.usecases.RefreshTripSitesInteractor
 import org.julakali.powertrip.shared.domain.usecases.DismissPlannedTripInteractor
 import org.julakali.powertrip.shared.domain.usecases.ReplanCommittedTripInteractor
+import org.julakali.powertrip.shared.domain.usecases.RestoreTripInteractor
 import org.julakali.powertrip.shared.domain.usecases.ReplanWithArrivalSocInteractor
 import org.julakali.powertrip.shared.domain.usecases.RemoveVehicleInteractor
 import org.julakali.powertrip.shared.domain.usecases.EditVehicleInteractor
@@ -132,12 +134,14 @@ fun chargeStopsModule(): Module = module {
     factory { RefreshLiveConnectorsInteractor(get()) }
     factory { ChargeNowObserver(get(), get(), get(), get()) }
     factory { RefreshChargeNowInteractor(get(), get(), get()) }
+    factory { RouteToChargerInteractor(get()) }
     factory { DestinationSearchObserver(get(), get()) }
     factory { PlanTripInteractor(get(), get(), get(), get(), get(), get(), get(), get()) }
     factory { UpdateArrivalSocInteractor(get()) }
     factory { ReplanWithArrivalSocInteractor(get(), get(), get()) }
     factory { CommitTripInteractor(get(), get()) }
     factory { EndTripInteractor(get()) }
+    factory { RestoreTripInteractor(get()) }
     factory { RefreshTripSitesInteractor(get(), get(), get()) }
     factory { DismissPlannedTripInteractor(get()) }
     factory { ReplanCommittedTripInteractor(get(), get(), get(), get(), get(), get(), get(), get(), get()) }

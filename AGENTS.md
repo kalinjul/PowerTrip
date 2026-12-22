@@ -168,9 +168,9 @@ In a worktree, `tools/link-local-properties.sh` takes care of that: it
 replaces a keyless `local.properties` with a symlink to the main checkout's.
 A `SessionStart` hook in `.claude/settings.json` runs it, so nobody has to
 think about it. A worktree without the keys is the more insidious case
-anyway — it builds, but the app then stops at startup for lack of a backend
-and shows a "no maps key" notice instead of a map. The script leaves a `local.properties`
-that carries entries of its own untouched.
+anyway — it builds, but the app then stops at startup for lack of a backend.
+The script leaves a `local.properties` that carries entries of its own
+untouched.
 
 Tests that need to run coroutines live in `shared/src/jvmTest` and use
 `runBlocking` — it doesn't exist in `commonTest`. `kotlinx-coroutines-test`
@@ -270,6 +270,29 @@ The rules that hold everywhere:
   `iosApp/Secrets.xcconfig`).
 - **Whoever changes a data source's mapping runs both its tests**, the
   fabricated one and the live contract test (docs/shared/data-layer.md).
+
+## Map and navigation
+
+- **The map is MapLibre** (`org.maplibre.compose`) on OpenFreeMap's styles.
+  No key, no Google Maps SDK. The OpenStreetMap credit on the map stays
+  visible.
+- **Turn-by-turn is Ferrostar**, Android-only, in `phone-ui`
+  (`NavigationSession.kt`, `FerrostarNavigation.kt`, `DrivingOverlay.kt`,
+  `NavigationStyle.kt` for its looks). What it navigates comes
+  from the shared `TripNavigationViewModel`, one stretch at a time: to the
+  next charging stop, where the drive rests until the driver continues or
+  drives off and the rest is planned anew, and last to the destination. A
+  charger the driver picks to navigate to goes in front of all that. The
+  trip and its drive are one thing: ending either ends both, and so does
+  arriving. A trip is only active without guidance when it was sent to
+  another app or the app was restarted.
+- **Ferrostar's routes come from the PowerTrip backend**
+  (`POST /v1/navigation/route`, Valhalla's answer passed through). Ferrostar
+  builds that request itself, so it has its own OkHttp client carrying the
+  token (`navigationHttpClient`). No routing request goes to a third party.
+- MapLibre's native renderer doesn't load under Robolectric or in previews.
+  Tests provide `LocalMapRendering provides false` (`setThemedContent` does);
+  a plain backdrop stands in for the map.
 
 ## Rules for the phone UI
 

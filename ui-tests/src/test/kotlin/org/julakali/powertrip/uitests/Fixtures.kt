@@ -3,6 +3,7 @@ package org.julakali.powertrip.uitests
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import org.julakali.powertrip.android.phone.LocalMapRendering
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import org.julakali.powertrip.android.phone.LocalNow
@@ -107,7 +108,8 @@ typealias ComposeRule = AndroidComposeTestRule<ActivityScenarioRule<ComponentAct
 /** Every test renders inside the theme with the clock pinned. */
 fun ComposeRule.setThemedContent(content: @Composable () -> Unit) {
     setContent {
-        CompositionLocalProvider(LocalNow provides { Fixtures.now }) {
+        // MapLibre's native renderer does not load under Robolectric.
+        CompositionLocalProvider(LocalNow provides { Fixtures.now }, LocalMapRendering provides false) {
             PowerTripTheme(content = content)
         }
     }

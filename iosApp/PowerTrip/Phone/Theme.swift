@@ -13,7 +13,6 @@ enum Brand {
     static let error = Color(light: 0xD93025, dark: 0xF28B82)
     static let errorContainer = Color(light: 0xF9DEDC, dark: 0x8C1D18)
     static let onErrorContainer = Color(light: 0x410E0B, dark: 0xF9DEDC)
-    static let sectionOutline = Color(light: 0xA8C7FA, dark: 0x4A6FA5)
 
     static func mode(_ mode: ChargeMode) -> Color {
         mode == .ac ? Color(light: 0xBD5A03, dark: 0xD7A96C) : Color(light: 0x068475, dark: 0x62C6BC)
