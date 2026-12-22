@@ -193,7 +193,7 @@
 
     <!-- Phone: about -->
     <string name="about_legal_imprint">Legal notice</string>
-    <string name="about_legal_imprint_body">Information pursuant to § 5 DDG (German Digital Services Act)\n\nJulian Kalinowski\nWismarstraße 2\n24226 Heikendorf\nGermany\n\nEmail: email@provider.tld</string>
+    <string name="about_legal_imprint_body">PowerTrip GbR\nRaphael Kalinowski and Julian Kalinowski\nWismarstraße 2\n24226 Heikendorf\nGermany\n\nEmail: info@powertrip.app</string>
     <string name="about_legal_privacy">Privacy</string>
     <string name="about_licenses_intro">%1$s uses several sources for static and live charging station data, as well as various open-source components under the license terms listed.</string>
     <string name="about_licenses_libraries">Open-source libraries</string>
