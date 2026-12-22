@@ -70,6 +70,8 @@ data class TripNavigationUiState(
     val driving: Boolean = false,
     /** Guidance rests while this is set. */
     val atStop: StopReached? = null,
+    /** A charger the driver picked is driven to first, with the trip waiting behind it. */
+    val chargerFirst: Boolean = false,
 )
 
 /**
@@ -137,12 +139,20 @@ class TripNavigationViewModel(
         if (trip != null) viewModelScope.launch { endTrip(Unit) }
     }
 
-    /** Takes back the last [end]: the trip and where the drive stood in it. */
+    /** Gives up the picked charger alone; the trip goes on as planned. */
+    fun dropCharger() {
+        val current = drive.value
+        if (current.detour == null) return
+        ended = trips.state.value.committed to current
+        drive.value = current.copy(detour = null, atStop = current.atStop?.takeIf { it.planCommittedAt != null })
+    }
+
+    /** Takes back the last [end] or [dropCharger]: the trip and where the drive stood in it. */
     fun undoEnd() {
         val (trip, driven) = ended ?: return
         ended = null
         viewModelScope.launch {
-            if (trip != null) restoreTrip(trip)
+            if (trip != null && trips.state.value.committed == null) restoreTrip(trip)
             drive.value = driven
         }
     }
@@ -243,6 +253,11 @@ class TripNavigationViewModel(
                 departedAtEpochMillis = trip?.committedAtEpochMillis ?: time.nowMillis(),
             )
         }
-        return TripNavigationUiState(target = target, driving = drive.started && target != null, atStop = drive.atStopOf(trip).takeIf { drive.started })
+        return TripNavigationUiState(
+            target = target,
+            driving = drive.started && target != null,
+            atStop = drive.atStopOf(trip).takeIf { drive.started },
+            chargerFirst = drive.started && drive.detour != null && trip != null,
+        )
     }
 }

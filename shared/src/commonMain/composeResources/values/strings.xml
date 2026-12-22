@@ -385,4 +385,6 @@
     <string name="nav_continue">Continue</string>
     <string name="nav_continue_here">Continue here</string>
     <string name="nav_arrived">You have arrived</string>
+    <string name="nav_drop_charger">Remove this charger</string>
+    <string name="nav_charger_dropped">Charger removed, back on your trip</string>
 </resources>

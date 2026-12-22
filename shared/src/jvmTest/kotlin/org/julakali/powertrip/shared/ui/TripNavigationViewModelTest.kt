@@ -338,6 +338,24 @@ class TripNavigationViewModelTest {
     }
 
     @Test
+    fun `dropping a picked charger leads back onto the trip, and undo back to the charger`() = runBlocking<Unit> {
+        val viewModel = drivingTwoStops()
+        val charger = ChargeSite(id = "x", name = "x", operator = null, position = LatLon(51.0, 9.0), connectors = emptyList())
+        viewModel.startTo(charger)
+        assertTrue(viewModel.uiState.await { it.target?.arrivals?.first()?.name == "x" }.chargerFirst)
+
+        viewModel.dropCharger()
+
+        val back = viewModel.uiState.await { !it.chargerFirst }
+        assertTrue(back.driving)
+        assertEquals("a", back.target!!.arrivals.first().name)
+        assertNotNull(trips.state.value.committed)
+
+        viewModel.undoEnd()
+        assertEquals("x", viewModel.uiState.await { it.chargerFirst }.target!!.arrivals.first().name)
+    }
+
+    @Test
     fun `standing at the destination ends the trip and says so`() = runBlocking {
         commit(plan())
         val viewModel = viewModel()

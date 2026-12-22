@@ -92,6 +92,8 @@ import org.julakali.powertrip.shared.ui.SearchViewModel
 import com.stadiamaps.ferrostar.core.NavigationViewModel
 import com.stadiamaps.ferrostar.composeui.runtime.KeepScreenOnDisposableEffect
 import org.koin.androidx.compose.koinViewModel
+import org.julakali.powertrip.shared.resources.active_route_end
+import org.julakali.powertrip.shared.resources.nav_drop_charger
 import org.julakali.powertrip.shared.resources.Res
 import org.julakali.powertrip.shared.resources.home_mode_off
 import org.julakali.powertrip.shared.resources.home_pill_active_route
@@ -148,6 +150,8 @@ fun HomeRoute(
     drivingTo: NavigationTarget?,
     /** The drive rests at a charger; guidance waits for [onContinueDriving]. */
     atStop: StopReached?,
+    /** The drive goes to a picked charger first; the ✕ gives up only that. */
+    chargerFirst: Boolean,
     /** The drive's own fixes, every second. */
     onDriveFix: (Fix) -> Unit,
     onContinueDriving: () -> Unit,
@@ -187,6 +191,7 @@ fun HomeRoute(
         search = searchUi,
         drivingTo = drivingTo,
         atStop = atStop,
+        chargerFirst = chargerFirst,
         onContinueDriving = onContinueDriving,
         sessionState = sessionState,
         navigation = session,
@@ -268,6 +273,7 @@ fun HomeScreen(
     /** A drive is on: the search bar and the pills make way for turn-by-turn. */
     drivingTo: NavigationTarget? = null,
     atStop: StopReached? = null,
+    chargerFirst: Boolean = false,
     onContinueDriving: () -> Unit = {},
     sessionState: NavigationSessionState = NavigationSessionState.Idle,
     /** What the map navigates with; `null` where no map renders. */
@@ -296,7 +302,10 @@ fun HomeScreen(
                 onEndDriving = onEndDriving,
                 driveBar = { onEnd, barModifier ->
                     val next = drivingTo?.arrivals?.firstOrNull()
-                    DriveBar(next, next?.minutesFromStart?.let { drivingTo.clockAfter(it) }, onShowStops = { if (activeRouteEnabled) onShowStops() }, onEnd = onEnd, modifier = barModifier)
+                    DriveBar(
+                        next, next?.minutesFromStart?.let { drivingTo.clockAfter(it) }, onShowStops = { if (activeRouteEnabled) onShowStops() }, onEnd = onEnd, modifier = barModifier,
+                        endLabel = if (chargerFirst) Res.string.nav_drop_charger else Res.string.active_route_end,
+                    )
                 },
                 position = uiState.position,
                 // The route replaces the browsing markers.

@@ -1,5 +1,6 @@
 package org.julakali.powertrip.android.phone
 
+import org.julakali.powertrip.shared.resources.nav_charger_dropped
 import androidx.activity.compose.LocalActivity
 import org.julakali.powertrip.shared.resources.nav_arrived
 import org.julakali.powertrip.shared.resources.active_route_undo
@@ -115,16 +116,26 @@ fun PhoneApp(librariesRes: Int) {
         scope.launch { sheetState.partialExpand() }
     }
 
+    fun offerUndo(message: String) {
+        scope.launch {
+            val result = snackbar.showSnackbar(message, actionLabel = Texts.string(Res.string.active_route_undo), duration = SnackbarDuration.Long)
+            if (result == SnackbarResult.ActionPerformed) tripNavigationViewModel.undoEnd()
+        }
+    }
+
     // Ends the drive and its trip in one; a mis-tap on the map's ✕ is one "Undo" away.
     fun endTrip() {
         tripNavigationViewModel.end()
-        scope.launch {
-            val result = snackbar.showSnackbar(
-                Texts.string(Res.string.active_route_ended),
-                actionLabel = Texts.string(Res.string.active_route_undo),
-                duration = SnackbarDuration.Long,
-            )
-            if (result == SnackbarResult.ActionPerformed) tripNavigationViewModel.undoEnd()
+        offerUndo(Texts.string(Res.string.active_route_ended))
+    }
+
+    // On the way to a picked charger the ✕ gives up the charger first; the trip behind it stays.
+    fun endDriving() {
+        if (navigationUi.chargerFirst && navigationUi.atStop == null) {
+            tripNavigationViewModel.dropCharger()
+            offerUndo(Texts.string(Res.string.nav_charger_dropped))
+        } else {
+            endTrip()
         }
     }
 
@@ -258,9 +269,10 @@ fun PhoneApp(librariesRes: Int) {
                     onCandidateOpened = ::openCandidate,
                     drivingTo = navigationUi.target?.takeIf { navigationUi.driving },
                     atStop = navigationUi.atStop,
+                    chargerFirst = navigationUi.chargerFirst,
                     onDriveFix = tripNavigationViewModel::onDriveFix,
                     onContinueDriving = tripNavigationViewModel::continueDrive,
-                    onEndDriving = ::endTrip,
+                    onEndDriving = ::endDriving,
                     onShowStops = { navigator.openFromRoot(ActiveRoute) },
                     // No scaffold padding: the map draws under the status bar.
                     modifier = Modifier

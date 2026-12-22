@@ -46,6 +46,7 @@ import com.stadiamaps.ferrostar.composeui.theme.RoadNameViewTheme
 import com.stadiamaps.ferrostar.maplibreui.NavigationMapPuckStyle
 import com.stadiamaps.ferrostar.maplibreui.routeline.BorderedPolyline
 import com.stadiamaps.ferrostar.maplibreui.routeline.RouteOverlayBuilder
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import org.julakali.powertrip.android.phone.theme.tabular
 import org.julakali.powertrip.shared.resources.Res
@@ -154,6 +155,8 @@ fun DriveBar(
     onShowStops: () -> Unit,
     onEnd: () -> Unit,
     modifier: Modifier = Modifier,
+    /** What the ✕ takes away: the trip, or only a charger picked on the way. */
+    endLabel: StringResource = Res.string.active_route_end,
 ) {
     Surface(
         onClick = onShowStops,
@@ -200,7 +203,7 @@ fun DriveBar(
                 ),
                 modifier = Modifier.size(48.dp),
             ) {
-                Icon(Icons.Filled.Close, contentDescription = stringResource(Res.string.active_route_end))
+                Icon(Icons.Filled.Close, contentDescription = stringResource(endLabel))
             }
         }
     }
