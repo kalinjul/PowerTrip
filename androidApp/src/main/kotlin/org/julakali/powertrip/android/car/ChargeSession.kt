@@ -9,6 +9,7 @@ import androidx.lifecycle.lifecycleScope
 import org.julakali.powertrip.shared.AppScope
 import org.julakali.powertrip.shared.data.FusedLocationSource
 import org.julakali.powertrip.shared.data.RememberingSoCSource
+import org.julakali.powertrip.shared.data.CarSoCRelay
 import org.julakali.powertrip.shared.domain.CarDiagnosticsRepository
 import org.julakali.powertrip.shared.domain.TimeProvider
 import org.julakali.powertrip.shared.domain.VehicleRepository
@@ -36,8 +37,9 @@ class ChargeSession : Session(), KoinComponent {
         val energyLevels = CarEnergyLevels(carContext, permissions, lifecycleScope)
 
         // The car's own feature, with the vehicle's charge state.
+        val relay: CarSoCRelay = get()
         val hardwareSoC = RememberingSoCSource(
-            source = CarHardwareSoCSource(energyLevels = energyLevels, time = time, diagnosticsRepository = diagnostics),
+            source = relay.relaying(CarHardwareSoCSource(energyLevels = energyLevels, time = time, diagnosticsRepository = diagnostics)),
             vehicles = get<VehicleRepository>(),
         )
         val feature: ChargeStopsFeature = get(SessionFeature) { parametersOf(FusedLocationSource(carContext), hardwareSoC) }
@@ -66,6 +68,7 @@ class ChargeSession : Session(), KoinComponent {
                 recorder.stop()
                 session.close()
                 feature.close()
+                relay.disconnected()
             }
         })
 

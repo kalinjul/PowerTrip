@@ -9,6 +9,7 @@ import org.julakali.powertrip.shared.data.BackendDataSourceDirectory
 import org.julakali.powertrip.shared.data.BackendGeocoder
 import org.julakali.powertrip.shared.data.BackendNetworkListSource
 import org.julakali.powertrip.shared.data.BackendRouteSiteSource
+import org.julakali.powertrip.shared.data.CarSoCRelay
 import org.julakali.powertrip.shared.data.CombinedSoCSource
 import org.julakali.powertrip.shared.data.ManualSoCSource
 import org.julakali.powertrip.shared.data.RoomNetworkRepository
@@ -174,9 +175,10 @@ fun chargeStopsModule(): Module = module {
     factory<ChargeStopsFeature>(SessionFeature) { (location: LocationSource, hardware: SoCSource?) ->
         chargeStopsFeature(location, hardware, SharingStarted.Eagerly)
     }
+    single { CarSoCRelay() }
     // The phone's feature. Never closed, so its location source runs only while a screen collects the fix.
     single<ChargeStopsFeature> {
-        chargeStopsFeature(get(), hardware = null, SharingStarted.WhileSubscribed(LOCATION_STOP_TIMEOUT_MILLIS))
+        chargeStopsFeature(get(), hardware = get<CarSoCRelay>(), SharingStarted.WhileSubscribed(LOCATION_STOP_TIMEOUT_MILLIS))
     }
 }
 

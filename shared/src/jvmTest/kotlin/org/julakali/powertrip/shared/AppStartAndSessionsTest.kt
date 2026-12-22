@@ -3,6 +3,15 @@ package org.julakali.powertrip.shared
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
+import org.julakali.powertrip.shared.data.CarSoCRelay
+import org.julakali.powertrip.shared.domain.EnergyState
+import org.julakali.powertrip.shared.domain.SoCSource
+import org.julakali.powertrip.shared.domain.SoCSourceKind
+import org.julakali.powertrip.shared.domain.VehicleRepository
+import org.julakali.powertrip.shared.domain.reportedByCar
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
 import org.julakali.powertrip.shared.db.DatabaseFactory
 import org.julakali.powertrip.shared.domain.Destination
@@ -140,6 +149,31 @@ class AppStartAndSessionsTest {
             assertEquals(PhoneSession, session.scopeQualifier)
             session.close()
             callerFeature.close()
+        }
+    }
+
+    @Test
+    fun `the phone sees the level a car session measures, and its own again once the session ends`() {
+        withGraph(CountingNetworks(), MemoryTripStorage(null)) { koin ->
+            runBlocking {
+                koin.get<VehicleRepository>().setManualSocPercent(80.0)
+                val car = MutableStateFlow<EnergyState?>(EnergyState(54.0, SoCSourceKind.CAR_HARDWARE, 0L))
+                val measured = koin.get<CarSoCRelay>().relaying(object : SoCSource {
+                    override val kind = SoCSourceKind.CAR_HARDWARE
+                    override val energy: Flow<EnergyState?> = car
+                })
+                val sessionFeature = koin.get<ChargeStopsFeature>(SessionFeature) { parametersOf(location, measured) }.also { it.start() }
+                val phone = koin.get<ChargeStopsFeature>().also { it.start() }
+
+                assertEquals(54.0, phone.currentEnergy.first { it?.socPercent == 54.0 }?.socPercent)
+                assertTrue(phone.currentEnergy.value.reportedByCar)
+
+                sessionFeature.close()
+                koin.get<CarSoCRelay>().disconnected()
+
+                assertEquals(80.0, phone.currentEnergy.first { it?.socPercent == 80.0 }?.socPercent)
+                assertFalse(phone.currentEnergy.value.reportedByCar)
+            }
         }
     }
 }
