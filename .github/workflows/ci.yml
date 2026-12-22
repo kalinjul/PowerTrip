@@ -204,7 +204,9 @@ jobs:
   ios:
     name: iOS app + snapshot goldens
     needs: changes
-    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.ios == 'true') }}
+    # TODO back on once GitHub hands out macos-26 runners again; the job sat queued until cancelled.
+    # if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.ios == 'true') }}
+    if: false
     # The goldens' Xcode and simulator (tools/ios-toolchain.env) are installed there.
     runs-on: macos-26
     steps:
