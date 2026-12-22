@@ -70,6 +70,8 @@ sealed interface TripUiState {
         override val socAskedForReplan: Boolean = false,
         override val start: Destination? = null,
         override val startDistanceKm: Double? = null,
+        /** The plan starts at a picked place away from the driver, so it can't be driven from here. */
+        val startsElsewhere: Boolean = false,
     ) : Sheet {
         override val destination: Destination get() = plan.destination
 
@@ -167,6 +169,7 @@ class TripViewModel(
                 socAskedForReplan = askedForReplan,
                 start = start,
                 startDistanceKm = startDistanceKm,
+                startsElsewhere = start != null && (fix == null || startDistanceKm != null),
             )
         }
     }.stateIn(viewModelScope, WhileUiSubscribed, TripUiState.NoPlan)
@@ -222,11 +225,32 @@ class TripViewModel(
 
     private fun commit(done: TripEvent) {
         val current = uiState.value as? TripUiState.Planned ?: return
+        if (current.startsElsewhere) return
+        viewModelScope.launch { commit(current.plan, current.startSocPercent, done) }
+    }
+
+    private suspend fun commit(plan: TripPlan, startSocPercent: Double?, done: TripEvent) {
+        commitTrip(CommitTripInteractor.Params(plan, startSocPercent)).onSuccess {
+            resetEditing()
+            events.value = done
+        }
+    }
+
+    /** Plans the trip anew from where the driver is, and starts it once it is reachable. */
+    fun onStartFromHereRequested() {
+        val destination = trips.state.value.currentDestination ?: return
+        val from = feature.currentFix.value?.position ?: return
+        resetEditing()
         viewModelScope.launch {
-            commitTrip(CommitTripInteractor.Params(current.plan, current.startSocPercent)).onSuccess {
-                resetEditing()
-                events.value = done
-            }
+            planTrip(PlanTripInteractor.Params(from, destination, start = StartChoice.CurrentPosition))
+                .onSuccess { result ->
+                    if (result is TripPlanResult.Planned) {
+                        commit(result.plan, vehicles.manualSocPercent.first(), TripEvent.TripStarted)
+                    } else {
+                        result?.let(::onPlanned)
+                    }
+                }
+                .onFailure { events.value = TripEvent.NoConnection }
         }
     }
 

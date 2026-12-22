@@ -193,7 +193,10 @@ struct PhoneRoot: View {
                         },
                         startSocEdit: { model.onStartSocEditRequested() },
                         startEdit: { session.search.onStartSearchOpened() },
-                        arrivalSocEdit: { model.onArrivalSocEditRequested() }
+                        arrivalSocEdit: { model.onArrivalSocEditRequested() },
+                        startFromHere: (sheet as? TripUiStatePlanned)?.startsElsewhere == true
+                            ? { model.onStartFromHereRequested() }
+                            : nil
                     )
                 )
             }

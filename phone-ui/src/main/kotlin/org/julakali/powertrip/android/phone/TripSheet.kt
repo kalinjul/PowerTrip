@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -28,10 +29,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material.icons.filled.Navigation
 import org.julakali.powertrip.shared.resources.nav_start
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import org.julakali.powertrip.android.phone.components.AppCard
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -87,6 +90,8 @@ import org.julakali.powertrip.shared.resources.trip_soc_confirm
 import org.julakali.powertrip.shared.resources.trip_soc_edit
 import org.julakali.powertrip.shared.resources.trip_start_distance
 import org.julakali.powertrip.shared.resources.trip_start_edit
+import org.julakali.powertrip.shared.resources.trip_start_elsewhere
+import org.julakali.powertrip.shared.resources.trip_start_from_here
 import org.julakali.powertrip.shared.resources.trip_stop_missing
 import org.julakali.powertrip.shared.resources.trip_start
 import org.julakali.powertrip.shared.resources.trip_summary_charging
@@ -132,6 +137,8 @@ fun TripSheetContent(
     startDistanceKm: Double? = null,
     /** Opens the place search for a different start; `null` where the start is fixed. */
     onEditStart: (() -> Unit)? = null,
+    /** Set while the plan starts somewhere else: the start button waits, and this offers to start from here instead. */
+    onStartFromHere: (() -> Unit)? = null,
 ) {
     socEditing?.let { SocEditors(it) }
 
@@ -160,8 +167,10 @@ fun TripSheetContent(
             modifier = Modifier.fillMaxWidth().weight(1f),
         )
         if (onStartNavigation != null) {
+            onStartFromHere?.let { StartElsewhereHint(it) }
             Button(
                 onClick = onStartNavigation,
+                enabled = onStartFromHere == null,
                 shape = MaterialTheme.shapes.small,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).navigationBarsPadding(),
             ) {
@@ -170,6 +179,25 @@ fun TripSheetContent(
             }
         } else {
             Spacer(Modifier.navigationBarsPadding())
+        }
+    }
+}
+
+@Composable
+private fun StartElsewhereHint(onStartFromHere: () -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 4.dp),
+    ) {
+        Text(
+            stringResource(Res.string.trip_start_elsewhere),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
+        )
+        TextButton(onClick = onStartFromHere) {
+            Text(stringResource(Res.string.trip_start_from_here), maxLines = 1)
         }
     }
 }
@@ -524,14 +552,16 @@ private fun MetaLine(text: String) {
 
 /** Stops and charging total and the way back into the search; distance and time sit in the header. */
 @Composable
-fun TripSummary(plan: TripPlan, onReplan: () -> Unit) {
+fun TripSummary(plan: TripPlan, onReplan: (() -> Unit)?) {
     Column {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             modifier = Modifier
                 .padding(horizontal = 16.dp, vertical = 2.dp)
-                .fillMaxWidth(),
+                .fillMaxWidth()
+                // Keeps the chip's height when it is left out, so the stops below don't move up.
+                .heightIn(min = LocalMinimumInteractiveComponentSize.current),
         ) {
             Text(
                 listOf(
@@ -542,7 +572,7 @@ fun TripSummary(plan: TripPlan, onReplan: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.weight(1f))
-            ReplanChip(onReplan)
+            onReplan?.let { ReplanChip(it) }
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     }

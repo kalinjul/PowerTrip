@@ -242,6 +242,8 @@
     <string name="trip_stop_missing">Ein Ladestopp dieser Route wurde nicht mehr gefunden. Plane die Route neu.</string>
     <string name="trip_soc_edit">Ladestand am Start ändern</string>
     <string name="trip_start_edit">Start ändern</string>
+    <string name="trip_start_elsewhere">Von einem anderen Ort aus geplant. Navigiert wird nur ab deinem Standort.</string>
+    <string name="trip_start_from_here">Von hier starten</string>
     <string name="trip_start_distance">%1$d km von dir</string>
     <string name="home_search_start_hint">Start suchen</string>
     <string name="home_search_current_position">Aktuelle Position</string>

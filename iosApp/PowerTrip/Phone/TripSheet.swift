@@ -10,6 +10,8 @@ struct TripActions {
     /// Opens the place search for a different start; `nil` where the start is fixed.
     var startEdit: (() -> Void)?
     var arrivalSocEdit: (() -> Void)?
+    /// Set while the plan starts somewhere else: sending waits, and this starts from here instead.
+    var startFromHere: (() -> Void)?
     /// A tap on a destination row that edits no charge level; `nil` leaves it inert.
     var destinationOpened: (() -> Void)?
 
@@ -25,7 +27,7 @@ struct TripSheetContent: View {
     var body: some View {
         if let planned = trip as? TripUiStatePlanned {
             VStack(spacing: 0) {
-                TripSummaryRow(plan: planned.plan, onReplan: actions.replan)
+                TripSummaryRow(plan: planned.plan, onReplan: actions.startFromHere == nil ? actions.replan : nil)
                 Divider()
                 PlanBody(
                     plan: planned.plan,
@@ -83,14 +85,14 @@ struct PlanBody: View {
                     .padding(.horizontal, 16)
                     .padding(.vertical, 4)
             }
-            TripButtons(onSend: actions.sentToMaps)
+            TripButtons(onSend: actions.sentToMaps, onStartFromHere: actions.startFromHere)
         }
     }
 }
 
 private struct TripSummaryRow: View {
     let plan: TripPlan
-    let onReplan: () -> Void
+    let onReplan: (() -> Void)?
 
     var body: some View {
         HStack(spacing: 6) {
@@ -101,7 +103,7 @@ private struct TripSummaryRow: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.85)
             Spacer(minLength: 4)
-            ReplanButton(action: onReplan)
+            if let onReplan { ReplanButton(action: onReplan) }
         }
         .padding(.horizontal, 16)
         .frame(minHeight: 44)
@@ -142,8 +144,23 @@ struct ReplanButton: View {
 
 private struct TripButtons: View {
     let onSend: () -> Void
+    let onStartFromHere: (() -> Void)?
 
     var body: some View {
+        if let onStartFromHere {
+            HStack(spacing: 8) {
+                Text(localized("trip_start_elsewhere"))
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Button(localized("trip_start_from_here"), action: onStartFromHere)
+                    .font(.footnote.weight(.medium))
+                    .tint(Brand.primary)
+                    .accessibilityIdentifier("start-from-here")
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 8)
+        }
         HStack(spacing: 8) {
             Button(action: onSend) {
                 Label(localized("trip_send_maps"), systemImage: "location.fill")
@@ -152,6 +169,7 @@ private struct TripButtons: View {
                     .frame(maxWidth: .infinity)
             }
             .brandProminent()
+            .disabled(onStartFromHere != nil)
             .accessibilityIdentifier("send-to-maps")
         }
         .controlSize(.large)
