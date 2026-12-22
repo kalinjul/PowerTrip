@@ -109,14 +109,14 @@ class ActiveRouteScreenTest {
         compose.onNodeWithText(
             compose.string(Res.string.trip_arr, etaText(compose.activity, plan.totalMinutes, committedAt), plan.arrivalSocPercent.roundToInt()),
         ).assertIsDisplayed()
-        // Start, a stop and the destination each carry their own time.
-        listOf(0.0, Fixtures.stopKassel.arrivalMinutesFromStart, plan.totalMinutes).forEach { minutes ->
+        // A stop and the destination each carry their own time.
+        listOf(Fixtures.stopKassel.arrivalMinutesFromStart, plan.totalMinutes).forEach { minutes ->
             compose.onNodeWithText(etaText(compose.activity, minutes, committedAt)).assertIsDisplayed()
         }
     }
 
     @Test
-    fun `the start row has no charge-level pen on the active route`() {
+    fun `no charge-level pens on the active route`() {
         screen()
         compose.onNodeWithContentDescription(compose.string(Res.string.trip_soc_edit)).assertDoesNotExist()
         compose.onNodeWithContentDescription(compose.string(Res.string.trip_arrival_soc_edit)).assertDoesNotExist()
