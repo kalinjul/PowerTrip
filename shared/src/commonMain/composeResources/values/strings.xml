@@ -240,6 +240,8 @@
     <string name="trip_stop_missing">A charging stop on this route can no longer be found. Plan the route again.</string>
     <string name="trip_soc_edit">Change starting battery level</string>
     <string name="trip_start_edit">Change start</string>
+    <string name="trip_start_elsewhere">Planned from another place. Navigation only starts where you are.</string>
+    <string name="trip_start_from_here">Start from here</string>
     <string name="trip_start_distance">%1$d km from you</string>
     <string name="home_search_start_hint">Search start</string>
     <string name="home_search_current_position">Current location</string>

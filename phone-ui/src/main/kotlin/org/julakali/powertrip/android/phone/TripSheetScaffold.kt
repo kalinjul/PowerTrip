@@ -133,7 +133,7 @@ fun TripSheetScaffold(
                                 UnreachableTripContent(trip, socEditing, Modifier.weight(1f), onEditStart = onEditStart)
                             }
                             is TripUiState.Planned -> {
-                                TripSummary(trip.plan, onReplan = onReplan)
+                                TripSummary(trip.plan, onReplan = onReplan.takeUnless { trip.startsElsewhere })
                                 TripSheetContent(
                                     plan = trip.plan,
                                     startSocPercent = trip.startSocPercent,
@@ -144,6 +144,7 @@ fun TripSheetScaffold(
                                     start = trip.start,
                                     startDistanceKm = trip.startDistanceKm,
                                     onEditStart = onEditStart,
+                                    onStartFromHere = viewModel::onStartFromHereRequested.takeIf { trip.startsElsewhere },
                                 )
                             }
                         }

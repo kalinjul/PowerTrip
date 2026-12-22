@@ -22,7 +22,8 @@ struct ActiveRouteView: View {
                         plan: trip.plan,
                         startSocPercent: trip.startSocPercent?.doubleValue,
                         now: now,
-                        actions: actions
+                        actions: actions,
+                        showStart: false
                     )
                 }
                 .navigationTitle(trip.plan.destination.name)

@@ -31,6 +31,7 @@ private fun Sheet(
     start: Destination? = null,
     startDistanceKm: Double? = null,
     onEditStart: (() -> Unit)? = null,
+    onStartFromHere: (() -> Unit)? = null,
 ) {
     SheetBox {
         TripSheetContent(
@@ -42,6 +43,7 @@ private fun Sheet(
             start = start,
             startDistanceKm = startDistanceKm,
             onEditStart = onEditStart,
+            onStartFromHere = onStartFromHere,
         )
     }
 }
@@ -73,6 +75,19 @@ fun TripSheetListPickedStartDark() = TripSheetListPickedStart()
 @Preview(name = "trip-sheet-start-dark", locale = "de", showBackground = true, uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES)
 @Composable
 fun TripSheetWithStart() = Sheet(withNavigation = true)
+
+@PreviewTest
+@Preview(name = "trip-sheet-start-elsewhere-light", locale = "de", showBackground = true)
+@Preview(name = "trip-sheet-start-elsewhere-dark", locale = "de", showBackground = true, uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES)
+@Composable
+fun TripSheetWithStartElsewhere() = Sheet(
+    plan = SamplePlan.copy(startAddress = Hotel.address),
+    withNavigation = true,
+    start = Hotel,
+    startDistanceKm = 255.0,
+    onEditStart = {},
+    onStartFromHere = {},
+)
 
 @PreviewTest
 @Preview(locale = "de", showBackground = true)

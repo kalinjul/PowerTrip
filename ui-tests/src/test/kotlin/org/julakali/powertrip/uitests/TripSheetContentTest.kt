@@ -40,6 +40,8 @@ import org.julakali.powertrip.shared.resources.garage_percent
 import org.julakali.powertrip.shared.resources.trip_duration_minutes
 import org.julakali.powertrip.shared.resources.trip_soc_edit
 import org.julakali.powertrip.shared.resources.trip_start
+import org.julakali.powertrip.shared.resources.trip_start_elsewhere
+import org.julakali.powertrip.shared.resources.trip_start_from_here
 import org.julakali.powertrip.shared.resources.trip_start_distance
 import org.julakali.powertrip.shared.resources.trip_start_edit
 import org.julakali.powertrip.shared.resources.trip_temperature
@@ -59,6 +61,7 @@ class TripSheetContentTest {
         var startSocTyped: String? = null
         var arrivalSocTyped: String? = null
         var editStart = false
+        var startedFromHere = false
     }
 
     private fun sheet(
@@ -69,6 +72,8 @@ class TripSheetContentTest {
         start: Destination? = null,
         startDistanceKm: Double? = null,
         startEditable: Boolean = false,
+        startsElsewhere: Boolean = false,
+        showStart: Boolean = true,
     ): Calls {
         val calls = Calls()
         compose.setThemedContent {
@@ -94,6 +99,8 @@ class TripSheetContentTest {
                     start = start,
                     startDistanceKm = startDistanceKm,
                     onEditStart = if (startEditable) ({ calls.editStart = true }) else null,
+                    onStartFromHere = if (startsElsewhere) ({ calls.startedFromHere = true }) else null,
+                    showStart = showStart,
                 )
             }
         }
@@ -113,6 +120,25 @@ class TripSheetContentTest {
     fun `a trip that is driven already has no start`() {
         sheet()
         compose.onNodeWithText(compose.string(Res.string.nav_start)).assertDoesNotExist()
+    }
+
+    @Test
+    fun `a trip planned from somewhere else only starts from here`() {
+        val calls = sheet(withNavigation = true, startsElsewhere = true)
+        compose.onNodeWithText(compose.string(Res.string.trip_start_elsewhere)).assertIsDisplayed()
+        compose.onNodeWithText(compose.string(Res.string.nav_start)).assertIsNotEnabled()
+
+        compose.onNodeWithText(compose.string(Res.string.trip_start_from_here)).performClick()
+
+        assertTrue(calls.startedFromHere)
+        assertFalse(calls.startedNavigation)
+    }
+
+    @Test
+    fun `a trip under way leaves out where it began`() {
+        sheet(showStart = false)
+        compose.onNodeWithText(compose.string(Res.string.trip_start)).assertDoesNotExist()
+        compose.onNodeWithText("14:30").assertDoesNotExist()
     }
 
     // LIST

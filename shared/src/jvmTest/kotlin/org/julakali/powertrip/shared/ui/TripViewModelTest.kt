@@ -262,6 +262,56 @@ class TripViewModelTest {
     }
 
     @Test
+    fun `a trip planned from somewhere else can't be started`() = runBlocking {
+        val viewModel = planned(feature(carSoc = null))
+        assertEquals(false, (viewModel.uiState.value as TripUiState.Planned).startsElsewhere)
+        viewModel.onStartPicked(hotel)
+        val state = withTimeout(5_000) { viewModel.uiState.first { (it as? TripUiState.Planned)?.start != null } } as TripUiState.Planned
+        assertTrue(state.startsElsewhere)
+
+        viewModel.start()
+        viewModel.commit()
+
+        assertNull(trips.state.value.committed)
+    }
+
+    @Test
+    fun `a picked start next to the driver is where the trip starts anyway`() = runBlocking {
+        val viewModel = planned(feature(carSoc = null))
+
+        viewModel.onStartPicked(Destination("Nebenan", LatLon(53.553, 9.99)))
+
+        val state = withTimeout(5_000) { viewModel.uiState.first { (it as? TripUiState.Planned)?.start != null } } as TripUiState.Planned
+        assertEquals(false, state.startsElsewhere)
+    }
+
+    @Test
+    fun `starting from here plans the trip anew from the current position and starts it`() = runBlocking {
+        val viewModel = planned(feature(carSoc = null))
+        viewModel.onStartPicked(hotel)
+        withTimeout(5_000) { viewModel.uiState.first { (it as? TripUiState.Planned)?.start != null } }
+
+        viewModel.onStartFromHereRequested()
+
+        assertEquals(TripEvent.TripStarted, withTimeout(5_000) { viewModel.event.first { it == TripEvent.TripStarted } })
+        assertEquals(hamburg, plannedFrom)
+        assertEquals(55.0, trips.state.value.committed?.startSocPercent)
+    }
+
+    @Test
+    fun `starting from here into an unreachable trip shows why instead`() = runBlocking {
+        val viewModel = planned(feature(carSoc = null))
+        viewModel.onStartPicked(hotel)
+        withTimeout(5_000) { viewModel.uiState.first { (it as? TripUiState.Planned)?.start != null } }
+        outcome = { TripPlanResult.NoChargerInReach(afterKm = 0.0) }
+
+        viewModel.onStartFromHereRequested()
+
+        withTimeout(5_000) { viewModel.uiState.first { it is TripUiState.Unreachable } }
+        assertNull(trips.state.value.committed)
+    }
+
+    @Test
     fun `the current position resets the start`() = runBlocking {
         val viewModel = planned(feature(carSoc = null))
         viewModel.onStartPicked(hotel)
