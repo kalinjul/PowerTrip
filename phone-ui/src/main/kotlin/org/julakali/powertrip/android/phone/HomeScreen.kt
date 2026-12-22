@@ -277,7 +277,6 @@ fun HomeScreen(
         } else {
             HomeMap(
                 navigation = navigation,
-                driving = driving,
                 onEndDriving = onEndDriving,
                 position = uiState.position,
                 // The route replaces the browsing markers.

@@ -22,7 +22,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,12 +45,19 @@ import org.julakali.powertrip.shared.domain.LatLon
 import org.julakali.powertrip.shared.domain.MapCharger
 import org.julakali.powertrip.shared.domain.OperatorShortName
 import org.julakali.powertrip.shared.ui.ChargeNowSheetUiState
+import com.stadiamaps.ferrostar.core.NavigationUiState
 import com.stadiamaps.ferrostar.core.NavigationViewModel
+import com.stadiamaps.ferrostar.maplibreui.NavigationMapPuckStyle
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import uniffi.ferrostar.GeographicCoordinate
+import uniffi.ferrostar.UserLocation
+import java.time.Instant
 import com.stadiamaps.ferrostar.maplibreui.runtime.NavigationCameraMode
 import com.stadiamaps.ferrostar.maplibreui.runtime.NavigationMapState
-import com.stadiamaps.ferrostar.maplibreui.runtime.navigationCameraOptions
 import com.stadiamaps.ferrostar.maplibreui.runtime.rememberNavigationMapState
-import kotlin.time.Duration.Companion.milliseconds
 import com.stadiamaps.ferrostar.maplibreui.views.DynamicallyOrientingNavigationView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.maplibre.compose.camera.CameraPosition
@@ -106,7 +114,6 @@ fun FlatBuildings() {
     }
 }
 
-private val GLIDE_INTO_DRIVE = 1200.milliseconds
 private const val BASE_TILES = "openmaptiles"
 private const val EXTRUDED_BUILDINGS = "building-3d"
 private val BUILDING_COLOR = Color(0xFFDCD9D6)
@@ -152,14 +159,6 @@ class HomeCamera internal constructor(internal val map: NavigationMapState) {
         state.animateTo(state.position.copy(bearing = 0.0, tilt = 0.0))
     }
 
-    internal suspend fun easeIntoFollowing(from: CameraPosition) {
-        map.cameraMode = NavigationCameraMode.FREE
-        state.position = from
-        // Ferrostar has to see the free camera once before following is back on.
-        repeat(2) { withFrameNanos { } }
-        map.cameraMode = NavigationCameraMode.FOLLOW_USER_WITH_BEARING
-    }
-
     /** Back to the driver's hands after a drive: no following, flat and north up. */
     internal suspend fun release() {
         map.cameraMode = NavigationCameraMode.FREE
@@ -195,8 +194,6 @@ fun HomeMap(
     bottomInset: Dp,
     camera: HomeCamera,
     navigation: NavigationViewModel,
-    /** The driver started a drive; guidance follows once the route is there. */
-    driving: Boolean,
     /** Ferrostar's own end button. */
     onEndDriving: () -> Unit,
     onViewportChanged: (BoundingBox?) -> Unit,
@@ -219,30 +216,14 @@ fun HomeMap(
     // first run waits for it — otherwise nothing loads until the driver pans.
     val mapLoaded = cameraState.projection != null
 
-    val navigationState by navigation.navigationUiState.collectAsStateWithLifecycle()
+    val located = rememberLocatedNavigation(navigation, camera.map, position)
+    val navigationState by located.navigationUiState.collectAsStateWithLifecycle()
     val guiding = navigationState.isNavigating()
 
-    // Ferrostar jumps to its following camera when guidance begins, unless it
-    // comes from a free camera it already had a position for: then it animates.
-    // So the jump is taken back and following switched on again a moment later.
-    val beforeFollowing = remember { arrayOfNulls<CameraPosition>(1) }
-    LaunchedEffect(camera) {
-        snapshotFlow { cameraState.position }.collect { if (!camera.map.isTrackingUser) beforeFollowing[0] = it }
-    }
     var wasGuiding by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(guiding) {
         if (wasGuiding && !guiding) camera.release()
-        if (guiding && !wasGuiding) beforeFollowing[0]?.let { camera.easeIntoFollowing(from = it) }
         wasGuiding = guiding
-    }
-
-    // Ferrostar jumps to its following camera when guidance begins. Gliding
-    // there while the route is on its way leaves it nothing to jump.
-    val following = navigationCameraOptions()
-    LaunchedEffect(driving, guiding, mapLoaded) {
-        if (!driving || guiding || !mapLoaded) return@LaunchedEffect
-        val from = position ?: return@LaunchedEffect
-        cameraState.animateTo(following.navigatingUser(from.toPosition()), duration = GLIDE_INTO_DRIVE)
     }
 
     // Load once the camera settles. Also fires for the initial position.
@@ -297,7 +278,8 @@ fun HomeMap(
         modifier = modifier.onSizeChanged { mapSize = it },
         baseStyle = mapStyle(),
         navigationMapState = camera.map,
-        viewModel = navigation,
+        viewModel = located,
+        locationPuckStyle = locationPuckStyle(),
         // The compass and scale bar would sit under the search bar; ours replace them.
         mapOptions = MapOptions(ornamentOptions = OrnamentOptions(isCompassEnabled = false, isScaleBarEnabled = false)),
         // Above the trip sheet while browsing; during a drive Ferrostar clears its own cards.
@@ -311,8 +293,6 @@ fun HomeMap(
         } else {
             ChargerLayers(chargers, images, onChargerTapped)
         }
-        // A drive brings Ferrostar's own arrow.
-        if (!guiding) position?.let { LocationDot(it) }
     }
 }
 
@@ -420,18 +400,45 @@ private fun DestinationPin(color: Color) {
 }
 
 @Composable
-@MaplibreComposable
-private fun LocationDot(position: LatLon) {
-    val source = rememberGeoJsonSource(GeoJsonData.Features(Point(position.toPosition())))
-    CircleLayer(
-        id = "location-dot",
-        source = source,
-        color = const(MaterialTheme.colorScheme.primary),
-        radius = const(7.dp),
-        strokeColor = const(Color.White),
-        strokeWidth = const(2.5.dp),
-    )
+private fun locationPuckStyle() = NavigationMapPuckStyle(
+    dotFillColorCurrentLocation = MaterialTheme.colorScheme.primary,
+    dotFillColorOldLocation = MaterialTheme.colorScheme.primary,
+    accuracyStrokeColor = Color.Transparent,
+    accuracyFillColor = Color.Transparent,
+    dotStrokeWidth = 2.5.dp,
+    showBearing = false,
+)
+
+private class LocatedNavigation(
+    navigation: NavigationViewModel,
+    override val navigationUiState: StateFlow<NavigationUiState>,
+) : NavigationViewModel by navigation
+
+/**
+ * Ferrostar animates into following only from a free camera that already knew
+ * where the driver is, and jumps otherwise. So it hears the position while
+ * browsing too, which also makes it draw the location dot.
+ */
+@Composable
+private fun rememberLocatedNavigation(navigation: NavigationViewModel, map: NavigationMapState, position: LatLon?): NavigationViewModel {
+    val scope = rememberCoroutineScope()
+    val current by rememberUpdatedState(position)
+    return remember(navigation, map) {
+        val browsingAt = snapshotFlow { current.takeUnless { map.isTrackingUser } }
+        val state = combine(navigation.navigationUiState, browsingAt) { state, at ->
+            if (state.location == null && at != null) state.copy(location = at.toUserLocation()) else state
+        }
+        LocatedNavigation(navigation, state.stateIn(scope, SharingStarted.Eagerly, navigation.navigationUiState.value))
+    }
 }
+
+private fun LatLon.toUserLocation() = UserLocation(
+    coordinates = GeographicCoordinate(lat, lon),
+    horizontalAccuracy = 0.0,
+    courseOverGround = null,
+    timestamp = Instant.now(),
+    speed = null,
+)
 
 /** Circular disc with a white ring — the planned stops on the trip map and the "charge now" candidates. */
 @Composable
