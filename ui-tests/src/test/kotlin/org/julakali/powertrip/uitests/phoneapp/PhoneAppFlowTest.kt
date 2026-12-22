@@ -264,7 +264,7 @@ class PhoneAppFlowTest {
         // No page opens: the map stays, its search bar and pills make way.
         compose.waitUntil(5_000) { compose.onAllNodes(opens(stops)).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText(searchHint()).assertDoesNotExist()
-        compose.onNodeWithText(compose.string(Res.string.home_pill_active_route)).assertDoesNotExist()
+        compose.onNodeWithText(chargeNowPill()).assertDoesNotExist()
         assertNotNull(harness.trips.state.value.committed)
     }
 

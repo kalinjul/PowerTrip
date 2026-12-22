@@ -185,7 +185,7 @@ class DrivingOverlayTest {
                 DrivingOverlay(NavigationSessionState.Navigating(), onRetry = {}, onShowStops = {}, onChargeNow = { asked++ })
             }
         }
-        compose.onNodeWithText(compose.string(Res.string.home_pill_charge_now)).performClick()
+        compose.onNodeWithContentDescription(compose.string(Res.string.home_pill_charge_now)).performClick()
         assertEquals(1, asked)
     }
 

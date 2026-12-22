@@ -26,20 +26,13 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
-import org.julakali.powertrip.android.phone.theme.PowerTripMotion
 import org.julakali.powertrip.shared.resources.map_my_location
 import org.julakali.powertrip.shared.resources.nav_mute
 import org.julakali.powertrip.shared.resources.nav_show_route
@@ -63,6 +56,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
 import org.julakali.powertrip.android.phone.components.AppCard
@@ -75,7 +69,7 @@ import org.julakali.powertrip.shared.resources.nav_reroute_failed
 import org.julakali.powertrip.shared.resources.nav_retry
 import org.julakali.powertrip.shared.resources.nav_stops
 
-/** What sits on the home map during a drive, beside Ferrostar's own cards: the camera's buttons, "charge now", and what the route is up to. */
+/** What sits on the home map during a drive, beside Ferrostar's own cards: mute and the camera's buttons under the turn card, "charge now", and what the route is up to. */
 @Composable
 fun BoxScope.DrivingOverlay(
     sessionState: NavigationSessionState,
@@ -98,7 +92,10 @@ fun BoxScope.DrivingOverlay(
     /** `null` when nothing speaks. */
     muted: Boolean? = null,
     onToggleMute: () -> Unit = {},
+    /** Where the turn card ends. */
+    controlsTop: Dp = 0.dp,
 ) {
+    val atEndEdge = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.End)).padding(end = 16.dp)
     if (atStop != null) {
         StopReachedCard(
             atStop, chargingUntil, onContinue, onEnd,
@@ -108,30 +105,22 @@ fun BoxScope.DrivingOverlay(
         return
     }
     Column(
-        horizontalAlignment = Alignment.End,
-        verticalArrangement = Arrangement.spacedBy(CONTROL_GAP),
-        modifier = Modifier.align(Alignment.CenterEnd),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.align(Alignment.TopEnd).padding(top = controlsTop).then(atEndEdge),
     ) {
-        // Each button keeps its place, so none jumps when another comes or goes.
-        Column(
-            verticalArrangement = Arrangement.spacedBy(CONTROL_GAP),
-            modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.End)).padding(end = 16.dp),
-        ) {
-            ControlSlot(canRecenter) {
-                RoundControl(painterResource(R.drawable.ic_near_me), stringResource(Res.string.map_my_location), onRecenter)
-            }
-            ControlSlot(canShowRoute) {
-                RoundControl(painterResource(R.drawable.ic_route), stringResource(Res.string.nav_show_route), onShowRoute)
-            }
-            ControlSlot(muted != null) {
-                RoundControl(
-                    rememberVectorPainter(if (muted == true) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp),
-                    stringResource(if (muted == true) Res.string.nav_unmute else Res.string.nav_mute),
-                    onToggleMute,
-                )
-            }
+        if (muted != null) {
+            RoundControl(
+                rememberVectorPainter(if (muted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp),
+                stringResource(if (muted) Res.string.nav_unmute else Res.string.nav_mute),
+                onToggleMute,
+            )
         }
-        ChargeNowFlag(onChargeNow)
+        if (canRecenter) RoundControl(painterResource(R.drawable.ic_near_me), stringResource(Res.string.map_my_location), onRecenter)
+        if (canShowRoute) RoundControl(painterResource(R.drawable.ic_route), stringResource(Res.string.nav_show_route), onShowRoute)
+    }
+    // One tap to the nearest chargers, for when the plan's next stop is too far after all.
+    Box(Modifier.align(Alignment.CenterEnd).then(atEndEdge)) {
+        RoundControl(painterResource(R.drawable.ic_battery), stringResource(Res.string.home_pill_charge_now), onChargeNow)
     }
     SessionNotice(sessionState, onRetry, Modifier.align(Alignment.Center))
     if (sessionState is NavigationSessionState.Navigating && sessionState.routeOutdated) {
@@ -139,43 +128,11 @@ fun BoxScope.DrivingOverlay(
     }
 }
 
-private val CONTROL_SIZE = 48.dp
-private val CONTROL_GAP = 8.dp
-
-@Composable
-private fun ControlSlot(visible: Boolean, content: @Composable () -> Unit) {
-    Box(Modifier.size(CONTROL_SIZE)) {
-        AnimatedVisibility(visible, enter = fadeIn(PowerTripMotion.effects()), exit = fadeOut(PowerTripMotion.effects())) { content() }
-    }
-}
-
 @Composable
 private fun RoundControl(icon: Painter, label: String, onClick: () -> Unit) {
-    Surface(onClick = onClick, shape = CircleShape, color = MaterialTheme.colorScheme.surface, shadowElevation = 6.dp, modifier = Modifier.size(CONTROL_SIZE)) {
+    Surface(onClick = onClick, shape = CircleShape, color = MaterialTheme.colorScheme.surface, shadowElevation = 6.dp, modifier = Modifier.size(48.dp)) {
         Box(contentAlignment = Alignment.Center) {
             Icon(icon, contentDescription = label, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
-        }
-    }
-}
-
-/** One tap to the nearest chargers, for when the plan's next stop is too far after all. */
-@Composable
-private fun ChargeNowFlag(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Surface(
-        onClick = onClick,
-        shape = MaterialTheme.shapes.small.copy(topEnd = CornerSize(0.dp), bottomEnd = CornerSize(0.dp)),
-        color = MaterialTheme.colorScheme.surface,
-        shadowElevation = 3.dp,
-        // The system's back swipe owns this edge otherwise.
-        modifier = modifier.systemGestureExclusion(),
-    ) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.heightIn(min = CONTROL_SIZE).padding(start = 12.dp, end = 12.dp),
-        ) {
-            Icon(painterResource(R.drawable.ic_battery), contentDescription = null, tint = MaterialTheme.colorScheme.tertiary, modifier = Modifier.size(18.dp))
-            Text(stringResource(Res.string.home_pill_charge_now), style = MaterialTheme.typography.labelLarge)
         }
     }
 }

@@ -359,6 +359,7 @@ fun HomeScreen(
                 onShowRoute = { routeBounds?.let(camera::showWholeRoute) },
                 muted = guidance?.isMuted,
                 onToggleMute = { navigation?.toggleMute() },
+                controlsTop = camera.guidanceInsets.value.calculateTopPadding(),
             )
             return@Box
         }
