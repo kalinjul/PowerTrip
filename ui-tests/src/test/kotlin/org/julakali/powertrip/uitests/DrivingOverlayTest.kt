@@ -11,6 +11,10 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.geometry.Offset
 import org.julakali.powertrip.android.phone.DrivingOverlay
 import org.julakali.powertrip.android.phone.DriveBar
 import org.julakali.powertrip.android.phone.NavigationSessionState
@@ -118,6 +122,18 @@ class DrivingOverlayTest {
         assertEquals(1 to 0, ended to opened)
         compose.onNodeWithText("EnBW").performClick()
         assertEquals(1 to 1, ended to opened)
+    }
+
+    @Test
+    fun `a tap just above the bar's button still ends the drive`() {
+        var ended = 0
+        var opened = 0
+        compose.setThemedContent { DriveBar(nextStop, arrivalTime = "10:47", onShowStops = { opened++ }, onEnd = { ended++ }) }
+        val button = compose.onNodeWithContentDescription(compose.string(Res.string.active_route_end)).fetchSemanticsNode().boundsInRoot
+        val bar = compose.onNodeWithText("EnBW").fetchSemanticsNode().boundsInRoot
+        compose.onRoot().performTouchInput { click(Offset(button.center.x, bar.top + 2f)) }
+        compose.onRoot().performTouchInput { click(Offset(bar.right - 2f, bar.center.y)) }
+        assertEquals(2 to 0, ended to opened)
     }
 
     private val reached = StopReached(

@@ -54,6 +54,17 @@ import org.julakali.powertrip.shared.resources.nav_then_to
 import org.julakali.powertrip.shared.resources.nav_stops
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 
 /** Ferrostar's cards in the app's colours: card surfaces, the brand purple for what marks the way. */
 internal object PowerTripNavigationTheme : NavigationUITheme by DefaultNavigationUITheme {
@@ -187,8 +198,7 @@ fun DriveBar(
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+            modifier = Modifier.height(IntrinsicSize.Min).padding(start = 20.dp),
         ) {
             if (next != null) {
                 val index = next.stopIndex
@@ -197,8 +207,9 @@ fun DriveBar(
                 } else {
                     Icon(Icons.Filled.Place, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
                 }
+                Spacer(Modifier.width(12.dp))
             }
-            Column(modifier = Modifier.weight(1f)) {
+            Column(modifier = Modifier.weight(1f).padding(vertical = 8.dp)) {
                 if (next != null) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(next.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
@@ -215,15 +226,28 @@ fun DriveBar(
                     }
                 }
             }
-            FilledIconButton(
-                onClick = onEnd,
-                colors = IconButtonDefaults.filledIconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                    contentColor = MaterialTheme.colorScheme.error,
-                ),
-                modifier = Modifier.size(48.dp),
+            // The whole end of the bar ends the drive, so a near miss doesn't open the stops instead.
+            val endInteractions = remember { MutableInteractionSource() }
+            val endDescription = stringResource(endLabel)
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .clickable(interactionSource = endInteractions, indication = null, role = Role.Button, onClick = onEnd)
+                    .semantics { contentDescription = endDescription }
+                    .padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
             ) {
-                Icon(Icons.Filled.Close, contentDescription = stringResource(endLabel))
+                FilledIconButton(
+                    onClick = onEnd,
+                    colors = IconButtonDefaults.filledIconButtonColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                        contentColor = MaterialTheme.colorScheme.error,
+                    ),
+                    interactionSource = endInteractions,
+                    modifier = Modifier.size(48.dp).clearAndSetSemantics {},
+                ) {
+                    Icon(Icons.Filled.Close, contentDescription = null)
+                }
             }
         }
     }
