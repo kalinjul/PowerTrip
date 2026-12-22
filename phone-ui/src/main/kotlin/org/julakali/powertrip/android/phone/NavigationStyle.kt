@@ -4,12 +4,15 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.Surface
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material.icons.outlined.Flag
+import androidx.compose.runtime.Immutable
 import androidx.compose.material3.Text
 import androidx.compose.runtime.remember
 import androidx.compose.ui.text.style.TextOverflow
@@ -52,6 +55,7 @@ import org.julakali.powertrip.shared.resources.Res
 import org.julakali.powertrip.shared.resources.active_route_end
 import org.julakali.powertrip.shared.resources.nav_then_to
 import org.julakali.powertrip.shared.resources.nav_stops
+import org.julakali.powertrip.shared.resources.trip_summary_distance
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.clickable
@@ -118,7 +122,7 @@ internal fun navigationRouteLine(): RouteOverlayBuilder {
  * and [driveBar] where its arrival bar was, whose times know nothing of the charging stops.
  */
 internal fun navigationComponents(
-    driveBar: @Composable (onEnd: () -> Unit, modifier: Modifier) -> Unit,
+    driveBar: @Composable (metersLeft: Double?, onEnd: () -> Unit, modifier: Modifier) -> Unit,
 ) = NavigationViewComponentBuilder.Default(PowerTripNavigationTheme)
     .withInstructionsView { modifier, state ->
         state.visualInstruction?.let { instructions ->
@@ -132,7 +136,7 @@ internal fun navigationComponents(
             )
         }
     }
-    .withProgressView { modifier, _, onTapExit -> if (onTapExit != null) driveBar(onTapExit, modifier) }
+    .withProgressView { modifier, state, onTapExit -> if (onTapExit != null) driveBar(state.progress?.distanceRemaining, onTapExit, modifier) }
 
 /** The clock [minutes] after the trip's plan was made. */
 @Composable
@@ -145,6 +149,17 @@ internal fun StopReached.chargingUntil(): String? = chargeMinutes?.let {
     etaText(LocalContext.current, it, Instant.ofEpochMilli(arrivedAtEpochMillis).atZone(ZoneId.systemDefault()).toLocalTime())
 }
 
+/** Where the trip ends, past the next stop. */
+@Immutable
+data class TripEnd(
+    val name: String,
+    /** On the clock; `null` when no plan knows, as behind a picked charger. */
+    val arrivalTime: String?,
+    val kmLeft: Int?,
+    /** The trip waits behind a charger the driver picked on the way. */
+    val afterPickedCharger: Boolean = false,
+)
+
 /** The next thing the driver reaches, as planned: which stop, when, and with how much battery. */
 @Composable
 fun DriveBar(
@@ -156,56 +171,30 @@ fun DriveBar(
     modifier: Modifier = Modifier,
     /** What the ✕ takes away: the trip, or only a charger picked on the way. */
     endLabel: StringResource = Res.string.active_route_end,
-    /** Where the trip under a picked charger leads; its card peeks out from behind. */
-    tripBehindTo: String? = null,
+    /** `null` when [next] is where the drive ends. */
+    tripEnd: TripEnd? = null,
 ) {
-    Column(
-        // The trip's card tucks under the bar.
-        verticalArrangement = Arrangement.spacedBy(-TRIP_BEHIND_TUCK),
-        modifier = modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
-    ) {
-    if (tripBehindTo != null) {
-        Surface(
-            onClick = onShowStops,
-            shape = MaterialTheme.shapes.large,
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            shadowElevation = 3.dp,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-        ) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 6.dp + TRIP_BEHIND_TUCK),
-            ) {
-                Icon(Icons.Filled.Place, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
-                Text(
-                    stringResource(Res.string.nav_then_to, tripBehindTo),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-    }
     val showStops = stringResource(Res.string.nav_stops)
-    Surface(
+    ElevatedCard(
         onClick = onShowStops,
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.surface,
-        shadowElevation = 6.dp,
-        modifier = Modifier.fillMaxWidth().semantics { onClick(label = showStops, action = null) },
+        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 6.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
+            .semantics { onClick(label = showStops, action = null) },
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.height(IntrinsicSize.Min).padding(start = 20.dp),
         ) {
             if (next != null) {
-                val index = next.stopIndex
-                if (index != null) {
-                    RankBadge(index, MaterialTheme.colorScheme.primary, textColor = MaterialTheme.colorScheme.onPrimary)
-                } else {
-                    Icon(Icons.Filled.Place, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
+                Box(Modifier.width(BADGE_COLUMN), contentAlignment = Alignment.Center) {
+                    val index = next.stopIndex
+                    if (index != null) {
+                        RankBadge(index, MaterialTheme.colorScheme.primary, textColor = MaterialTheme.colorScheme.onPrimary)
+                    } else {
+                        Icon(Icons.Filled.Place, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
+                    }
                 }
                 Spacer(Modifier.width(12.dp))
             }
@@ -250,8 +239,37 @@ fun DriveBar(
                 }
             }
         }
-    }
+        if (tripEnd != null) {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            TripEndLine(tripEnd)
+        }
     }
 }
 
-private val TRIP_BEHIND_TUCK = 24.dp
+@Composable
+private fun TripEndLine(end: TripEnd) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier.padding(start = 20.dp, end = 16.dp, top = 8.dp, bottom = 10.dp),
+    ) {
+        Box(Modifier.padding(end = 6.dp).width(BADGE_COLUMN), contentAlignment = Alignment.Center) {
+            Icon(Icons.Outlined.Flag, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+        }
+        Text(
+            if (end.afterPickedCharger) stringResource(Res.string.nav_then_to, end.name) else end.name,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+        end.arrivalTime?.let { Text(it, style = MaterialTheme.typography.labelLarge.tabular, maxLines = 1) }
+        end.kmLeft?.let {
+            Text("·", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(Res.string.trip_summary_distance, it), style = MaterialTheme.typography.bodyMedium.tabular, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        }
+    }
+}
+
+private val BADGE_COLUMN = 24.dp

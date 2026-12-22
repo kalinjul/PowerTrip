@@ -1,5 +1,6 @@
 package org.julakali.powertrip.android.phone
 
+import kotlin.math.roundToInt
 import android.content.res.Configuration
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
@@ -303,8 +304,9 @@ fun HomeScreen(
     val camera = rememberHomeCamera(uiState.position)
     val scope = rememberCoroutineScope()
 
-    val driveBar: @Composable (onEnd: () -> Unit, barModifier: Modifier) -> Unit = { onEnd, barModifier ->
+    val driveBar: @Composable (metersLeft: Double?, onEnd: () -> Unit, barModifier: Modifier) -> Unit = { metersLeft, onEnd, barModifier ->
         val next = drivingTo?.arrivals?.firstOrNull()
+        val end = drivingTo?.arrivals?.takeIf { it.size > 1 }?.last()
         val barDensity = LocalDensity.current
         DisposableEffect(Unit) { onDispose { onFloatingControlsHeight(0.dp) } }
         DriveBar(
@@ -315,7 +317,15 @@ fun HomeScreen(
                 onFloatingControlsHeight(with(barDensity) { (screenHeight - bar.boundsInRoot().top).toDp() })
             },
             endLabel = if (chargerFirst) Res.string.nav_drop_charger else Res.string.active_route_end,
-            tripBehindTo = drivingTo?.destinationName.takeIf { chargerFirst },
+            tripEnd = end?.let {
+                TripEnd(
+                    name = drivingTo.destinationName,
+                    // The plan's times leave out the detour to a picked charger.
+                    arrivalTime = it.minutesFromStart?.takeUnless { chargerFirst }?.let { minutes -> drivingTo.clockAfter(minutes) },
+                    kmLeft = metersLeft?.let { meters -> (meters / 1000).roundToInt() },
+                    afterPickedCharger = chargerFirst,
+                )
+            },
         )
     }
 
@@ -323,7 +333,7 @@ fun HomeScreen(
         if (navigation == null || LocalInspectionMode.current || !LocalMapRendering.current) {
             Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainer)) {
                 if (homeMode == HomeMode.DRIVING && atStop == null) {
-                    driveBar(onEndDriving, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
+                    driveBar(null, onEndDriving, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
                 }
             }
         } else {
