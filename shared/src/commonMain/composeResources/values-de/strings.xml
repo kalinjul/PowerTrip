@@ -195,7 +195,7 @@
 
     <!-- Phone: about -->
     <string name="about_legal_imprint">Impressum</string>
-    <string name="about_legal_imprint_body">Angaben gemäß § 5 DDG\n\nJulian Kalinowski\nWismarstraße 2\n24226 Heikendorf\n\nE-Mail: email@provider.tld</string>
+    <string name="about_legal_imprint_body">PowerTrip GbR\nRaphael Kalinowski und Julian Kalinowski\nWismarstraße 2\n24226 Heikendorf\nDeutschland\n\nE-Mail: info@powertrip.app</string>
     <string name="about_legal_privacy">Datenschutz</string>
     <string name="about_licenses_intro">%1$s nutzt verschiedene Datenquellen für statische und dynamische Daten über Ladestationen sowie verschiedene Open-Source-Komponenten unter den angegebenen Lizenzbedingungen.</string>
     <string name="about_licenses_libraries">Open-Source-Bibliotheken</string>
