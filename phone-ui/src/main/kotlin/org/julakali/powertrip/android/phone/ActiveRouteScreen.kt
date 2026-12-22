@@ -46,6 +46,7 @@ import org.julakali.powertrip.shared.domain.CommittedTrip
 import org.julakali.powertrip.shared.domain.PlannedStop
 import org.julakali.powertrip.shared.ui.ActiveRouteEvent
 import org.julakali.powertrip.shared.ui.ActiveRouteViewModel
+import org.julakali.powertrip.shared.ui.StopReached
 import org.julakali.powertrip.shared.domain.SectionSelection
 import org.julakali.powertrip.shared.ui.TripListLayout
 import org.koin.androidx.compose.koinViewModel
@@ -71,6 +72,9 @@ fun ActiveRouteRoute(
     modifier: Modifier = Modifier,
     /** `null` where navigation is already running. */
     onStartNavigation: (() -> Unit)? = null,
+    /** The drive rests at one of the stops. */
+    atStop: StopReached? = null,
+    onContinueDriving: () -> Unit = {},
     viewModel: ActiveRouteViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -114,6 +118,8 @@ fun ActiveRouteRoute(
             onSocConfirm = viewModel::onSocConfirmed,
             onSocDismiss = viewModel::onSocEditDismissed,
             onStartNavigation = onStartNavigation,
+            atStop = atStop,
+            onContinueDriving = onContinueDriving,
             modifier = Modifier.fillMaxSize(),
         )
         AppSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
@@ -148,6 +154,8 @@ fun ActiveRouteScreen(
     onSocConfirm: () -> Unit = {},
     onSocDismiss: () -> Unit = {},
     onStartNavigation: (() -> Unit)? = null,
+    atStop: StopReached? = null,
+    onContinueDriving: () -> Unit = {},
 ) {
     val plan = trip.plan
     val departure = trip.departureTime()
@@ -214,6 +222,10 @@ fun ActiveRouteScreen(
                     }
                 }
             }
+        }
+        // The stop stays in the list below until the drive goes on.
+        atStop?.let {
+            StopReachedCard(it, it.chargingUntil(), onContinue = onContinueDriving, onEnd = null, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp))
         }
         TripSheetContent(
             plan = plan,

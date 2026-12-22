@@ -1,5 +1,17 @@
 package org.julakali.powertrip.android.phone
 
+import org.julakali.powertrip.shared.resources.home_pill_charge_now
+import org.julakali.powertrip.shared.resources.active_route_end
+import org.julakali.powertrip.shared.resources.nav_continue
+import org.julakali.powertrip.shared.resources.nav_charge_until
+import org.julakali.powertrip.shared.resources.nav_stop_reached
+import org.julakali.powertrip.shared.ui.StopReached
+import org.julakali.powertrip.android.phone.theme.tabular
+import androidx.compose.ui.res.painterResource
+import kotlin.math.roundToInt
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -50,13 +62,82 @@ import org.julakali.powertrip.shared.resources.nav_reroute_failed
 import org.julakali.powertrip.shared.resources.nav_retry
 import org.julakali.powertrip.shared.resources.nav_stops
 
-/** What sits on the home map during a drive, beside Ferrostar's own cards: the way to the stops, and what the route is up to. */
+/** What sits on the home map during a drive, beside Ferrostar's own cards: the way to the stops, "charge now", and what the route is up to. */
 @Composable
-fun BoxScope.DrivingOverlay(sessionState: NavigationSessionState, onRetry: () -> Unit, onShowStops: () -> Unit) {
-    StopsHandle(onClick = onShowStops, modifier = Modifier.align(Alignment.CenterStart))
+fun BoxScope.DrivingOverlay(
+    sessionState: NavigationSessionState,
+    onRetry: () -> Unit,
+    /** `null` on a drive to a charger alone: there is no trip to list. */
+    onShowStops: (() -> Unit)?,
+    /** The drive rests at a charger: its card takes the place of guidance. */
+    atStop: StopReached? = null,
+    /** When charging at [atStop] is through, on the clock. */
+    chargingUntil: String? = null,
+    onContinue: () -> Unit = {},
+    onEnd: () -> Unit = {},
+    onChargeNow: () -> Unit = {},
+) {
+    if (onShowStops != null) StopsHandle(onClick = onShowStops, modifier = Modifier.align(Alignment.CenterStart))
+    if (atStop != null) {
+        StopReachedCard(atStop, chargingUntil, onContinue, onEnd, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(vertical = 8.dp))
+        return
+    }
+    ChargeNowButton(onChargeNow, Modifier.align(Alignment.CenterEnd))
     SessionNotice(sessionState, onRetry, Modifier.align(Alignment.Center))
     if (sessionState is NavigationSessionState.Navigating && sessionState.routeOutdated) {
         OutdatedRouteNotice(sessionState.rerouting, onRetry, Modifier.align(Alignment.BottomCenter))
+    }
+}
+
+/** One tap to the nearest chargers, for when the plan's next stop is too far after all. */
+@Composable
+private fun ChargeNowButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Surface(
+        onClick = onClick,
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surface,
+        shadowElevation = 6.dp,
+        modifier = modifier
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.End))
+            .padding(end = 16.dp)
+            .size(48.dp),
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                painterResource(R.drawable.ic_battery),
+                contentDescription = stringResource(Res.string.home_pill_charge_now),
+                tint = MaterialTheme.colorScheme.tertiary,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+    }
+}
+
+/** The stop is reached: what to charge, and the way on. Driving off does the same as the button. [onEnd] where ending the trip already has its button. */
+@Composable
+fun StopReachedCard(stop: StopReached, chargingUntil: String?, onContinue: () -> Unit, onEnd: (() -> Unit)?, modifier: Modifier = Modifier) {
+    AppCard(modifier = modifier.padding(horizontal = 16.dp).widthIn(max = 480.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(start = 20.dp, end = 12.dp, top = 16.dp, bottom = 8.dp)) {
+            Text(stringResource(Res.string.nav_stop_reached), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(stop.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                stop.place?.let {
+                    Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            val chargeTo = stop.chargeToPercent
+            if (chargeTo != null && chargingUntil != null) {
+                Text(stringResource(Res.string.nav_charge_until, chargeTo.roundToInt(), chargingUntil), style = MaterialTheme.typography.bodyLarge.tabular)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
+                if (onEnd != null) {
+                    TextButton(onClick = onEnd, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
+                        Text(stringResource(Res.string.active_route_end))
+                    }
+                }
+                Button(onClick = onContinue, shape = MaterialTheme.shapes.small) { Text(stringResource(Res.string.nav_continue)) }
+            }
+        }
     }
 }
 

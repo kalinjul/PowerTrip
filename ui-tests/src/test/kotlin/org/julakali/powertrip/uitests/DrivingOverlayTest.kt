@@ -12,7 +12,13 @@ import androidx.compose.ui.test.performClick
 import org.julakali.powertrip.android.phone.DrivingOverlay
 import org.julakali.powertrip.android.phone.DriveBar
 import org.julakali.powertrip.android.phone.NavigationSessionState
+import org.julakali.powertrip.shared.domain.LatLon
 import org.julakali.powertrip.shared.resources.Res
+import org.julakali.powertrip.shared.resources.home_pill_charge_now
+import org.julakali.powertrip.shared.resources.nav_charge_until
+import org.julakali.powertrip.shared.resources.nav_continue
+import org.julakali.powertrip.shared.resources.nav_stop_reached
+import org.julakali.powertrip.shared.ui.StopReached
 import org.julakali.powertrip.shared.ui.NavigationArrival
 import org.julakali.powertrip.shared.resources.active_route_end
 import org.julakali.powertrip.shared.resources.nav_dismiss
@@ -74,6 +80,60 @@ class DrivingOverlayTest {
         assertEquals(1 to 0, ended to opened)
         compose.onNodeWithText("EnBW").performClick()
         assertEquals(1 to 1, ended to opened)
+    }
+
+    private val reached = StopReached(
+        name = "EnBW",
+        place = "Barsbüttel",
+        chargeToPercent = 54.2,
+        chargeMinutes = 4.0,
+        arrivedAtEpochMillis = 0L,
+        stopIndex = 1,
+        position = LatLon(53.57, 10.19),
+        planCommittedAt = 1L,
+    )
+
+    @Test
+    fun `resting at a stop says what to charge and until when, and goes on at a tap`() {
+        var continued = 0
+        compose.setThemedContent {
+            Box(Modifier.fillMaxSize()) {
+                DrivingOverlay(NavigationSessionState.Idle, onRetry = {}, onShowStops = {}, atStop = reached, chargingUntil = "14:52", onContinue = { continued++ })
+            }
+        }
+        compose.onNodeWithText(compose.string(Res.string.nav_stop_reached)).assertIsDisplayed()
+        compose.onNodeWithText("EnBW").assertIsDisplayed()
+        compose.onNodeWithText(compose.string(Res.string.nav_charge_until, 54, "14:52")).assertIsDisplayed()
+        compose.onNodeWithText(compose.string(Res.string.nav_continue)).performClick()
+        assertEquals(1, continued)
+    }
+
+    @Test
+    fun `a charger picked on the way has no plan to quote, only the way on`() {
+        compose.setThemedContent {
+            Box(Modifier.fillMaxSize()) {
+                DrivingOverlay(
+                    NavigationSessionState.Idle,
+                    onRetry = {},
+                    onShowStops = {},
+                    atStop = reached.copy(chargeToPercent = null, chargeMinutes = null, stopIndex = null),
+                )
+            }
+        }
+        compose.onNodeWithText(compose.string(Res.string.nav_stop_reached)).assertIsDisplayed()
+        compose.onNodeWithText(compose.string(Res.string.nav_continue)).assertIsDisplayed()
+    }
+
+    @Test
+    fun `charge now is one tap away while guidance runs`() {
+        var asked = 0
+        compose.setThemedContent {
+            Box(Modifier.fillMaxSize()) {
+                DrivingOverlay(NavigationSessionState.Navigating(), onRetry = {}, onShowStops = {}, onChargeNow = { asked++ })
+            }
+        }
+        compose.onNodeWithContentDescription(compose.string(Res.string.home_pill_charge_now)).performClick()
+        assertEquals(1, asked)
     }
 
     @Test

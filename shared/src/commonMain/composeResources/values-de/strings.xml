@@ -384,4 +384,7 @@
     <string name="nav_reroute_failed">Die neue Route konnte nicht geladen werden. Die bisherige läuft weiter.</string>
     <string name="nav_dismiss">Schließen</string>
     <string name="nav_retry">Erneut versuchen</string>
+    <string name="nav_stop_reached">Ladestopp erreicht</string>
+    <string name="nav_charge_until">Laden bis %1$d% · bis etwa %2$s</string>
+    <string name="nav_continue">Weiterfahren</string>
 </resources>

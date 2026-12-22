@@ -6,79 +6,197 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import org.julakali.powertrip.shared.ChargeStopsFeature
+import org.julakali.powertrip.shared.domain.ChargeSite
 import org.julakali.powertrip.shared.domain.CommittedTrip
+import org.julakali.powertrip.shared.domain.Fix
 import org.julakali.powertrip.shared.domain.LatLon
+import org.julakali.powertrip.shared.domain.StopArrival
+import org.julakali.powertrip.shared.domain.TimeProvider
 import org.julakali.powertrip.shared.domain.TripRepository
+import org.julakali.powertrip.shared.domain.reportedByCar
+import org.julakali.powertrip.shared.domain.usecases.ReplanCommittedTripInteractor
 
-/** Where turn-by-turn navigation drives: the charging stops in order, then the destination. */
+/** Where turn-by-turn navigation drives: what is still ahead, the next waypoint first. */
 data class NavigationTarget(
+    /** Guidance goes to the first; the rest follows after it. */
     val waypoints: List<LatLon>,
     val destinationName: String,
-    /** What the plan says about reaching each of [waypoints]. */
+    /** What is known about reaching each of [waypoints]. */
     val arrivals: List<NavigationArrival>,
     val departedAtEpochMillis: Long,
 )
 
 data class NavigationArrival(
-    /** The charging stop's number; `null` for the destination. */
+    /** The charging stop's number in the plan; `null` for the destination and for a charger picked on the way. */
     val stopIndex: Int?,
     val name: String,
     /** The stop's town, where the site store still knows it. */
     val place: String?,
-    val minutesFromStart: Double,
-    val socPercent: Double,
+    /** `null` for a charger picked on the way: no plan says when. */
+    val minutesFromStart: Double?,
+    val socPercent: Double?,
+)
+
+/** The drive stands at a charger and waits to go on. */
+data class StopReached(
+    val name: String,
+    val place: String?,
+    /** What the plan charges here; `null` for a charger picked on the way. */
+    val chargeToPercent: Double?,
+    val chargeMinutes: Double?,
+    val arrivedAtEpochMillis: Long,
+    /** The stop's number in the plan, as [NavigationArrival.stopIndex]. */
+    val stopIndex: Int?,
+    val position: LatLon,
+    /** The plan this stop is of; `null` for a charger picked on the way. */
+    val planCommittedAt: Long?,
 )
 
 data class TripNavigationUiState(
-    /** `null` without a committed trip: nothing to navigate. */
+    /** `null` with nothing to navigate: no committed trip and no charger picked. */
     val target: NavigationTarget? = null,
     /** The driver started turn-by-turn along [target]. */
     val driving: Boolean = false,
+    /** Guidance rests while this is set. */
+    val atStop: StopReached? = null,
 )
 
-/** The committed trip as something to navigate; a re-plan changes the target, ending the trip clears it. */
-class TripNavigationViewModel(private val trips: TripRepository) : ViewModel() {
+/**
+ * The committed trip as something to drive, one stretch at a time: to the next stop, a rest there,
+ * and on with a fresh plan. A charger picked in "charge now" goes first.
+ */
+class TripNavigationViewModel(
+    private val trips: TripRepository,
+    private val feature: ChargeStopsFeature,
+    private val replanCommittedTrip: ReplanCommittedTripInteractor,
+    private val time: TimeProvider,
+) : ViewModel() {
 
-    private val started = MutableStateFlow(false)
+    private data class Drive(
+        val started: Boolean = false,
+        val detour: ChargeSite? = null,
+        /** Stops of the plan committed at [passedOf] that lie behind; a newer plan starts at its own first stop. */
+        val passed: Int = 0,
+        val passedOf: Long? = null,
+        val atStop: StopReached? = null,
+    ) {
+        fun passedOf(trip: CommittedTrip?): Int = passed.takeIf { trip != null && passedOf == trip.committedAtEpochMillis } ?: 0
 
-    val uiState: StateFlow<TripNavigationUiState> = combine(trips.state, started) { state, started ->
-        state.committed.toUiState(started)
-    }.stateIn(viewModelScope, WhileUiSubscribed, trips.state.value.committed.toUiState(started = false))
+        fun atStopOf(trip: CommittedTrip?): StopReached? = atStop?.takeIf { it.planCommittedAt == null || it.planCommittedAt == trip?.committedAtEpochMillis }
+    }
+
+    private val drive = MutableStateFlow(Drive())
+    private var lastFix: Fix? = null
+
+    val uiState: StateFlow<TripNavigationUiState> = combine(trips.state, drive) { state, drive ->
+        uiState(state.committed, drive)
+    }.stateIn(viewModelScope, WhileUiSubscribed, uiState(trips.state.value.committed, drive.value))
 
     init {
         // The next trip waits for its own start.
         viewModelScope.launch {
-            trips.state.collect { if (it.committed == null) started.value = false }
+            trips.state.collect { state -> if (state.committed == null) drive.update { if (it.detour == null) Drive() else it.copy(passed = 0, passedOf = null) } }
         }
     }
 
     fun start() {
-        started.value = trips.state.value.committed != null
+        drive.update { it.copy(started = trips.state.value.committed != null || it.detour != null) }
+    }
+
+    /** Drives to a charger picked in "charge now" first; the trip, if there is one, goes on from there. */
+    fun startTo(charger: ChargeSite) {
+        drive.update { it.copy(started = true, detour = charger, atStop = null) }
     }
 
     /** Ends the drive; the trip itself stays under way. */
     fun stop() {
-        started.value = false
+        drive.update { Drive() }
     }
-}
 
-private fun CommittedTrip?.toUiState(started: Boolean): TripNavigationUiState {
-    val target = this?.plan?.let { plan ->
-        NavigationTarget(
-            waypoints = plan.stops.map { it.site.position } + plan.destination.position,
-            destinationName = plan.destination.name,
-            arrivals = plan.stops.mapIndexed { i, stop ->
-                NavigationArrival(
+    /** On from the stop: the rest of the trip is planned anew from here, with what was charged. */
+    fun continueDrive() {
+        val trip = trips.state.value.committed
+        val reached = drive.value.atStopOf(trip) ?: return
+        drive.update {
+            when {
+                reached.planCommittedAt == null -> it.copy(detour = null, atStop = null, started = trip != null)
+                else -> it.copy(atStop = null, passed = it.passedOf(trip) + 1, passedOf = trip?.committedAtEpochMillis)
+            }
+        }
+        if (trip == null) return
+        val from = lastFix?.position ?: reached.position
+        // A failed re-plan leaves the old plan's remaining stops to drive.
+        viewModelScope.launch {
+            val charged = reached.chargeToPercent.takeUnless { feature.currentEnergy.value.reportedByCar }
+            replanCommittedTrip(ReplanCommittedTripInteractor.Params(from, charged))
+        }
+    }
+
+    /**
+     * A fix from the drive's own location stream: the browsing one skips fixes
+     * while the car stands, which is when a stop is reached.
+     */
+    fun onDriveFix(fix: Fix) {
+        val trip = trips.state.value.committed
+        val current = drive.value
+        if (!current.started) return
+        lastFix = fix
+        val reached = current.atStopOf(trip)
+        if (reached != null) {
+            if (StopArrival.left(fix, reached.position)) continueDrive()
+            return
+        }
+        val next = nextStop(trip, current) ?: return
+        if (StopArrival.reached(fix, next.position)) {
+            drive.update { it.copy(atStop = next.copy(arrivedAtEpochMillis = time.nowMillis())) }
+        }
+    }
+
+    /** The charger guidance goes to, as the stop it will be once reached; `null` on the way to the destination. */
+    private fun nextStop(trip: CommittedTrip?, drive: Drive): StopReached? {
+        drive.detour?.let { charger ->
+            return StopReached(charger.operator ?: charger.name, charger.address?.town, null, null, 0L, null, charger.position, planCommittedAt = null)
+        }
+        val index = drive.passedOf(trip)
+        val stop = trip?.plan?.stops?.getOrNull(index) ?: return null
+        return StopReached(
+            name = stop.site.operator ?: stop.site.name,
+            place = stop.site.address?.town,
+            chargeToPercent = stop.departureSocPercent,
+            chargeMinutes = stop.chargeMinutes,
+            arrivedAtEpochMillis = 0L,
+            stopIndex = index + 1,
+            position = stop.site.position,
+            planCommittedAt = trip.committedAtEpochMillis,
+        )
+    }
+
+    private fun uiState(trip: CommittedTrip?, drive: Drive): TripNavigationUiState {
+        val passed = drive.passedOf(trip)
+        val planned = trip?.plan?.let { plan ->
+            plan.stops.mapIndexed { i, stop ->
+                stop.site.position to NavigationArrival(
                     stopIndex = i + 1,
                     name = stop.site.operator ?: stop.site.name,
                     place = stop.site.address?.town,
                     minutesFromStart = stop.arrivalMinutesFromStart,
                     socPercent = stop.arrivalSocPercent,
                 )
-            } + NavigationArrival(null, plan.destination.name, null, plan.totalMinutes, plan.arrivalSocPercent),
-            departedAtEpochMillis = committedAtEpochMillis,
-        )
+            }.drop(passed) + (plan.destination.position to NavigationArrival(null, plan.destination.name, null, plan.totalMinutes, plan.arrivalSocPercent))
+        }.orEmpty()
+        val detour = drive.detour?.let { it.position to NavigationArrival(null, it.operator ?: it.name, it.address?.town, null, null) }
+        val ahead = listOfNotNull(detour) + planned
+        val target = ahead.takeIf { it.isNotEmpty() }?.let {
+            NavigationTarget(
+                waypoints = ahead.map { it.first },
+                destinationName = trip?.plan?.destination?.name ?: ahead.last().second.name,
+                arrivals = ahead.map { it.second },
+                departedAtEpochMillis = trip?.committedAtEpochMillis ?: time.nowMillis(),
+            )
+        }
+        return TripNavigationUiState(target = target, driving = drive.started && target != null, atStop = drive.atStopOf(trip).takeIf { drive.started })
     }
-    return TripNavigationUiState(target = target, driving = started && target != null)
 }

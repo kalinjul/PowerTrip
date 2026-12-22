@@ -4,7 +4,26 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableSharedFlow
+import org.julakali.powertrip.shared.ChargeStopsFeature
+import org.julakali.powertrip.shared.FakeVehicleCatalog
+import org.julakali.powertrip.shared.domain.ChargeFilters
 import org.julakali.powertrip.shared.domain.ChargeSite
+import org.julakali.powertrip.shared.domain.ConnectorType
+import org.julakali.powertrip.shared.domain.Fix
+import org.julakali.powertrip.shared.domain.LocationSource
+import org.julakali.powertrip.shared.domain.NetworkPreferences
+import org.julakali.powertrip.shared.domain.TripPlanResult
+import org.julakali.powertrip.shared.domain.TripPlanning
+import org.julakali.powertrip.shared.domain.VehicleProfile
+import org.julakali.powertrip.shared.domain.usecases.ReplanCommittedTripInteractor
+import org.julakali.powertrip.shared.domain.usecases.UpdateManualSocInteractor
+import org.julakali.powertrip.shared.settings.DataStorePreferencesRepository
+import org.julakali.powertrip.shared.settings.InMemoryPreferencesDataStore
+import org.julakali.powertrip.shared.testDispatchers
+import org.julakali.powertrip.shared.testVehicleRepository
 import org.julakali.powertrip.shared.domain.CommittedTrip
 import org.julakali.powertrip.shared.domain.Destination
 import org.julakali.powertrip.shared.domain.LatLon
@@ -61,7 +80,163 @@ class TripNavigationViewModelTest {
         trips.update { it.committed(CommittedTrip(plan, startSocPercent = 60.0, committedAtEpochMillis = 1L)) }
     }
 
-    private fun viewModel() = main.track(TripNavigationViewModel(trips))
+    private val vehicles = testVehicleRepository()
+    private val fixes = MutableSharedFlow<Fix>(extraBufferCapacity = 8)
+    private var plannedFrom: LatLon? = null
+    private var plannedSoc: Double? = null
+    private var replanned: TripPlanResult = TripPlanResult.Planned(plan(stop("c", wuerzburg, 200.0)))
+
+    private val planner = object : TripPlanning {
+        override suspend fun plan(
+            from: LatLon,
+            destination: Destination,
+            vehicle: VehicleProfile,
+            startSocPercent: Double,
+            arrivalSocPercent: Double,
+            filters: ChargeFilters,
+            networks: NetworkPreferences,
+        ): TripPlanResult {
+            plannedFrom = from
+            plannedSoc = startSocPercent
+            return replanned
+        }
+    }
+
+    private val feature = ChargeStopsFeature(
+        locationSource = object : LocationSource {
+            override val updates = fixes
+            override suspend fun currentFix() = null
+        },
+        parentScope = CoroutineScope(Dispatchers.Unconfined),
+    ).also { it.start() }
+
+    private fun viewModel() = main.track(
+        TripNavigationViewModel(
+            trips,
+            feature,
+            ReplanCommittedTripInteractor(
+                planner,
+                vehicles,
+                FakeVehicleCatalog(),
+                DataStorePreferencesRepository(InMemoryPreferencesDataStore()),
+                { null },
+                trips,
+                UpdateManualSocInteractor(vehicles),
+                { 99L },
+                testDispatchers,
+            ),
+            time = { 7L },
+        ),
+    )
+
+    private fun TripNavigationViewModel.standingAt(position: LatLon) = onDriveFix(Fix(position, null, 0.0, 0L))
+
+    private suspend fun drivingTwoStops(): TripNavigationViewModel {
+        vehicles.setVehicle(VehicleProfile("Testwagen", 77.0, 18.0, setOf(ConnectorType.CCS2)))
+        vehicles.setManualSocPercent(60.0)
+        commit(plan(stop("a", kassel, 300.0), stop("b", wuerzburg, 500.0)))
+        return viewModel().also {
+            it.start()
+            it.uiState.await { state -> state.driving }
+        }
+    }
+
+    @Test
+    fun `standing at the next stop rests the drive there, with what the plan charges`() = runBlocking {
+        val viewModel = drivingTwoStops()
+
+        viewModel.standingAt(kassel)
+
+        val reached = viewModel.uiState.await { it.atStop != null }.atStop!!
+        assertEquals("a", reached.name)
+        assertEquals(1, reached.stopIndex)
+        assertEquals(70.0, reached.chargeToPercent)
+        assertEquals(20.0, reached.chargeMinutes)
+        assertEquals(7L, reached.arrivedAtEpochMillis)
+    }
+
+    @Test
+    fun `rolling past a stop is not stopping there`() = runBlocking {
+        val viewModel = drivingTwoStops()
+
+        viewModel.onDriveFix(Fix(kassel, null, 30.0, 0L))
+        viewModel.standingAt(hamburg)
+
+        assertNull(viewModel.uiState.await { true }.atStop)
+    }
+
+    @Test
+    fun `continuing plans the rest anew from the stop, with the level charged there`() = runBlocking {
+        val viewModel = drivingTwoStops()
+        viewModel.standingAt(kassel)
+        viewModel.uiState.await { it.atStop != null }
+
+        viewModel.continueDrive()
+
+        val onward = viewModel.uiState.await { it.atStop == null && it.target?.arrivals?.first()?.name == "c" }
+        assertEquals(listOf(wuerzburg, muenchen.position), onward.target?.waypoints)
+        assertEquals(kassel, plannedFrom)
+        assertEquals(70.0, plannedSoc)
+        assertTrue(onward.driving)
+    }
+
+    @Test
+    fun `driving off without a word continues just the same`() = runBlocking {
+        val viewModel = drivingTwoStops()
+        viewModel.standingAt(kassel)
+        viewModel.uiState.await { it.atStop != null }
+
+        viewModel.onDriveFix(Fix(LatLon(kassel.lat - 0.01, kassel.lon), null, 20.0, 0L))
+
+        viewModel.uiState.await { it.atStop == null && it.target?.arrivals?.first()?.name == "c" }
+        assertEquals(70.0, plannedSoc)
+    }
+
+    @Test
+    fun `when the new plan does not come, the old plan's next stop is driven to`() = runBlocking {
+        replanned = TripPlanResult.NoConnection
+        val viewModel = drivingTwoStops()
+        viewModel.standingAt(kassel)
+        viewModel.uiState.await { it.atStop != null }
+
+        viewModel.continueDrive()
+
+        val onward = viewModel.uiState.await { it.atStop == null }
+        assertEquals(listOf(wuerzburg, muenchen.position), onward.target?.waypoints)
+        assertEquals(2, onward.target?.arrivals?.first()?.stopIndex)
+    }
+
+    @Test
+    fun `a charger picked on the way is driven to first, and the trip goes on from there`() = runBlocking {
+        val viewModel = drivingTwoStops()
+        val picked = ChargeSite(id = "x", name = "Picked", operator = null, position = hamburg, connectors = emptyList())
+
+        viewModel.startTo(picked)
+
+        val detour = viewModel.uiState.await { it.target?.waypoints?.first() == hamburg }
+        assertEquals("Picked", detour.target?.arrivals?.first()?.name)
+        viewModel.standingAt(hamburg)
+        assertNull(viewModel.uiState.await { it.atStop != null }.atStop?.chargeToPercent)
+
+        viewModel.continueDrive()
+
+        assertEquals("c", viewModel.uiState.await { it.atStop == null && it.target?.arrivals?.first()?.name == "c" }.target?.arrivals?.first()?.name)
+    }
+
+    @Test
+    fun `a picked charger without a trip is a drive of its own, over once left`() = runBlocking {
+        val viewModel = viewModel()
+        val picked = ChargeSite(id = "x", name = "Picked", operator = null, position = hamburg, connectors = emptyList())
+
+        viewModel.startTo(picked)
+
+        assertEquals(listOf(hamburg), viewModel.uiState.await { it.driving }.target?.waypoints)
+        viewModel.standingAt(hamburg)
+        viewModel.uiState.await { it.atStop != null }
+        viewModel.continueDrive()
+
+        assertFalse(viewModel.uiState.await { !it.driving }.driving)
+    }
 
     @Test
     fun `without a committed trip there is nothing to navigate`() = runBlocking {

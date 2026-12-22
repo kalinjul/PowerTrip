@@ -28,7 +28,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.julakali.powertrip.shared.ChargeStopFormatter
-import org.julakali.powertrip.shared.domain.MapsHandoff
 import org.julakali.powertrip.shared.domain.ChargeFilters
 import org.julakali.powertrip.shared.domain.ChargeMode
 import org.julakali.powertrip.shared.domain.ChargeStop
@@ -184,7 +183,11 @@ fun PhoneApp(librariesRes: Int) {
             ChargeNowSheetScaffold(
                 uiState = chargeNowUi,
                 onClose = chargeNowViewModel::onSheetClosed,
-                onNavigate = { candidate -> sendToMaps(MapsHandoff.navigateUrl(candidate.site.position)) },
+                // The pick is driven to first; a trip under way goes on from there.
+                onNavigate = { candidate ->
+                    chargeNowViewModel.onSheetClosed()
+                    tripNavigationViewModel.startTo(candidate.site)
+                },
                 onOpen = ::openCandidate,
                 suspended = searchUi.expanded,
             ) {
@@ -230,13 +233,22 @@ fun PhoneApp(librariesRes: Int) {
                     onOpenMaps = { stop, link ->
                         val ofPlan = !navigator.onCommittedTripPage &&
                             planned?.plan?.stops?.any { it.site.id == stop.site.id } == true
-                        if (openInMaps(link) && ofPlan) tripViewModel.commit()
+                        if (chargeNowOpen?.result?.rankOf(stop.site.id) != null) {
+                            // A charge now pick is driven to here, as from its card.
+                            chargeNowViewModel.onSheetClosed()
+                            tripNavigationViewModel.startTo(stop.site)
+                        } else if (openInMaps(link) && ofPlan) {
+                            tripViewModel.commit()
+                        }
                     },
                     onFloatingControlsHeight = { floatingControlsHeight = it },
                     chargeNow = chargeNowOpen,
                     onCandidateTapped = { candidate -> chargeNowViewModel.onCandidateSelected(candidate.site.id) },
                     onCandidateOpened = ::openCandidate,
                     drivingTo = navigationUi.target?.takeIf { navigationUi.driving },
+                    atStop = navigationUi.atStop,
+                    onDriveFix = tripNavigationViewModel::onDriveFix,
+                    onContinueDriving = tripNavigationViewModel::continueDrive,
                     onEndDriving = tripNavigationViewModel::stop,
                     onShowStops = { navigator.openFromRoot(ActiveRoute) },
                     // No scaffold padding: the map draws under the status bar.
@@ -258,6 +270,8 @@ fun PhoneApp(librariesRes: Int) {
         onTripEnded = { snackbar.show(scope, Texts.string(Res.string.active_route_ended)) },
         activeRouteTitle = activeRouteTitle,
         onShowActiveRouteOnMap = activeRouteViewModel::onShowOnMap,
+        atStop = navigationUi.atStop,
+        onContinueDriving = tripNavigationViewModel::continueDrive,
         onStartNavigation = if (navigationUi.driving) {
             null
         } else {
@@ -276,8 +290,8 @@ fun PhoneApp(librariesRes: Int) {
         when {
             drawerState.isOpen -> null
             searchUi.expanded -> searchViewModel::onClosed
-            navigationUi.driving -> tripNavigationViewModel::stop
             chargeNowOpen != null -> chargeNowViewModel::onSheetClosed
+            navigationUi.driving -> tripNavigationViewModel::stop
             planned != null && sheetState.currentValue == SheetValue.Expanded -> ::collapseTripSheet
             sheet != null -> tripViewModel::clear
             activeRouteOnMap != null -> activeRouteViewModel::onMapHidden

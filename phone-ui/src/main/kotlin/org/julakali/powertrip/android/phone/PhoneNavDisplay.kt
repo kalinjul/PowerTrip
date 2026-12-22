@@ -1,5 +1,6 @@
 package org.julakali.powertrip.android.phone
 
+import org.julakali.powertrip.shared.ui.StopReached
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -56,6 +57,8 @@ fun PhoneNavDisplay(
     onShowActiveRouteOnMap: () -> Unit,
     /** `null` while the drive is already on. */
     onStartNavigation: (() -> Unit)?,
+    atStop: StopReached?,
+    onContinueDriving: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     NavDisplay(
@@ -149,6 +152,8 @@ fun PhoneNavDisplay(
                         },
                         onOpenGarage = { navigator.open(Garage) },
                         onStartNavigation = onStartNavigation,
+                        atStop = atStop,
+                        onContinueDriving = onContinueDriving,
                         modifier = Modifier.fillMaxSize().padding(pagePadding),
                     )
                 }

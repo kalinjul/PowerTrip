@@ -77,10 +77,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import org.julakali.powertrip.android.phone.R
 import org.julakali.powertrip.shared.domain.LatLon
+import org.julakali.powertrip.shared.domain.Fix
 import org.julakali.powertrip.shared.ui.NavigationTarget
+import org.julakali.powertrip.shared.ui.StopReached
 import androidx.compose.ui.platform.LocalContext
-import java.time.Instant
-import java.time.ZoneId
 import org.julakali.powertrip.shared.domain.BoundingBox
 import org.julakali.powertrip.shared.domain.ChargeStop
 import org.julakali.powertrip.shared.domain.Destination
@@ -148,6 +148,11 @@ fun HomeRoute(
     onCandidateOpened: (ChargeNowCandidate) -> Unit,
     /** Where the started drive goes, `null` while nothing is driven. */
     drivingTo: NavigationTarget?,
+    /** The drive rests at a charger; guidance waits for [onContinueDriving]. */
+    atStop: StopReached?,
+    /** The drive's own fixes, every second. */
+    onDriveFix: (Fix) -> Unit,
+    onContinueDriving: () -> Unit,
     onEndDriving: () -> Unit,
     /** The trip's stops, asked for during a drive. */
     onShowStops: () -> Unit,
@@ -168,17 +173,23 @@ fun HomeRoute(
     val sessionState = session?.sessionState?.collectAsStateWithLifecycle()?.value ?: NavigationSessionState.Idle
     if (session != null) {
         // A re-plan changes the waypoints, and the session takes the new route over.
-        val drivingThrough = drivingTo?.waypoints
+        // One stretch at a time: reaching a stop is then the end of a route, not a waypoint guidance hurries past.
+        val drivingThrough = drivingTo?.waypoints?.take(1)?.takeIf { atStop == null }
         LaunchedEffect(session, drivingThrough) {
             if (drivingThrough != null) session.navigate(drivingThrough) else session.stopNavigation()
         }
-        if (drivingThrough != null) KeepScreenOnDisposableEffect()
+        if (drivingTo != null) {
+            KeepScreenOnDisposableEffect()
+            LaunchedEffect(session) { session.fixes.collect(onDriveFix) }
+        }
     }
 
     HomeScreen(
         uiState = uiState,
         search = searchUi,
         drivingTo = drivingTo,
+        atStop = atStop,
+        onContinueDriving = onContinueDriving,
         sessionState = sessionState,
         navigation = session,
         onRetryRoute = { session?.retry() },
@@ -258,6 +269,8 @@ fun HomeScreen(
     onCandidateOpened: (ChargeNowCandidate) -> Unit = {},
     /** A drive is on: the search bar and the pills make way for turn-by-turn. */
     drivingTo: NavigationTarget? = null,
+    atStop: StopReached? = null,
+    onContinueDriving: () -> Unit = {},
     sessionState: NavigationSessionState = NavigationSessionState.Idle,
     /** What the map navigates with; `null` where no map renders. */
     navigation: NavigationViewModel? = null,
@@ -283,11 +296,9 @@ fun HomeScreen(
             HomeMap(
                 navigation = navigation,
                 onEndDriving = onEndDriving,
-                driveBar = { waypointsLeft, onEnd, barModifier ->
-                    val next = drivingTo?.arrivals?.let { it.getOrNull(it.size - waypointsLeft) }
-                    val departure = drivingTo?.let { Instant.ofEpochMilli(it.departedAtEpochMillis).atZone(ZoneId.systemDefault()).toLocalTime() }
-                    val arrivalTime = if (next != null && departure != null) etaText(LocalContext.current, next.minutesFromStart, departure) else null
-                    DriveBar(next, arrivalTime, onShowStops = onShowStops, onEnd = onEnd, modifier = barModifier)
+                driveBar = { onEnd, barModifier ->
+                    val next = drivingTo?.arrivals?.firstOrNull()
+                    DriveBar(next, next?.minutesFromStart?.let { drivingTo.clockAfter(it) }, onShowStops = { if (activeRouteEnabled) onShowStops() }, onEnd = onEnd, modifier = barModifier)
                 },
                 position = uiState.position,
                 // The route replaces the browsing markers.
@@ -309,7 +320,17 @@ fun HomeScreen(
         ModeGlow(uiState.mode)
         if (homeMode == HomeMode.DRIVING) {
             // Ferrostar's cards own the screen's edges; only the stops and the route's state are ours.
-            DrivingOverlay(sessionState, onRetry = onRetryRoute, onShowStops = onShowStops)
+            DrivingOverlay(
+                // Resting at a stop is no route gone missing.
+                sessionState = if (atStop != null) NavigationSessionState.Idle else sessionState,
+                onRetry = onRetryRoute,
+                onShowStops = onShowStops.takeIf { activeRouteEnabled },
+                atStop = atStop,
+                chargingUntil = atStop?.chargingUntil(),
+                onContinue = onContinueDriving,
+                onEnd = onEndDriving,
+                onChargeNow = onChargeNow,
+            )
             return@Box
         }
         if (homeMode != HomeMode.SEARCHING) {

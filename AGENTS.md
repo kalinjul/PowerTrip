@@ -279,8 +279,10 @@ The rules that hold everywhere:
 - **Turn-by-turn is Ferrostar**, Android-only, in `phone-ui`
   (`NavigationSession.kt`, `FerrostarNavigation.kt`, `DrivingOverlay.kt`,
   `NavigationStyle.kt` for its looks). What it navigates comes
-  from the shared `TripNavigationViewModel`: the committed trip's charging
-  stops, then the destination.
+  from the shared `TripNavigationViewModel`, one stretch at a time: to the
+  next charging stop, where the drive rests until the driver continues or
+  drives off and the rest is planned anew, and last to the destination. A
+  charger picked from "Charge now" goes in front of all that.
 - **Ferrostar's routes come from the PowerTrip backend**
   (`POST /v1/navigation/route`, Valhalla's answer passed through). Ferrostar
   builds that request itself, so it has its own OkHttp client carrying the

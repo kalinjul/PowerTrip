@@ -101,9 +101,13 @@ class NavigationSessionViewModel(
     core: FerrostarCore,
     private val session: NavigationSession,
     private val speech: AndroidTtsObserver,
+    locations: LocationSource,
 ) : DefaultNavigationViewModel(core, valhallaExtendedOSRMAnnotationPublisher()) {
 
     val sessionState: StateFlow<NavigationSessionState> = session.state
+
+    /** Every second, moving or not: what tells a stop reached from a stop passed. */
+    val fixes: Flow<Fix> = locations.updates
 
     private var routing: Job? = null
 
@@ -166,7 +170,7 @@ val phoneNavigationModule = module {
         val locations = get<LocationSource>(NavigationLocation)
         val speech = AndroidTtsObserver(androidContext())
         val core = ferrostarCore(LocationSourceProvider(locations), get(), speech)
-        NavigationSessionViewModel(core, NavigationSession(FerrostarEngine(core, get()), locations), speech)
+        NavigationSessionViewModel(core, NavigationSession(FerrostarEngine(core, get()), locations), speech, locations)
     }
 }
 

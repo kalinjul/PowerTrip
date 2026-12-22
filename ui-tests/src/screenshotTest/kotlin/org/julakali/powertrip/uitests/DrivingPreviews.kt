@@ -12,7 +12,9 @@ import com.android.tools.screenshot.PreviewTest
 import org.julakali.powertrip.android.phone.DrivingOverlay
 import org.julakali.powertrip.android.phone.DriveBar
 import org.julakali.powertrip.android.phone.NavigationSessionState
+import org.julakali.powertrip.shared.domain.LatLon
 import org.julakali.powertrip.shared.ui.NavigationArrival
+import org.julakali.powertrip.shared.ui.StopReached
 
 @Composable
 private fun Screen(state: NavigationSessionState) {
@@ -70,3 +72,21 @@ fun NavigationNextStopPreview() = Bar(NavigationArrival(stopIndex = 1, name = "E
 @Composable
 fun NavigationLastLegPreview() =
     Bar(NavigationArrival(stopIndex = null, name = "Heikendorf, Schleswig-Holstein, Deutschland", place = null, minutesFromStart = 94.0, socPercent = 41.0))
+
+@PreviewTest
+@Preview(name = "navigation-stop-reached-light", locale = "de", showBackground = true)
+@Preview(name = "navigation-stop-reached-dark", locale = "de", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+fun NavigationStopReachedPreview() {
+    PreviewScaffold {
+        Box(Modifier.width(400.dp).height(640.dp)) {
+            DrivingOverlay(
+                NavigationSessionState.Idle,
+                onRetry = {},
+                onShowStops = {},
+                atStop = StopReached("EnBW", "Barsbüttel", 54.0, 4.0, 0L, 1, LatLon(53.57, 10.19), 1L),
+                chargingUntil = "14:52",
+            )
+        }
+    }
+}

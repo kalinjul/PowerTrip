@@ -200,3 +200,15 @@ Still open:
     and re-plans charging when the charge or the position drifts, handing
     the result to Maps; saved routes were dropped for it on 2026-09-28.
     See `docs/2026-09-22-committed-trip-roadmap.md`.
+11. **Stops on a drive that don't go to plan.** The phone drives a trip one
+    stretch at a time: reaching a stop rests the drive, "Continue" or driving
+    off plans the rest anew with the level the plan charged there. Two cases
+    are knowingly left open:
+    - *The charger is broken or taken.* The driver has no way to say so; the
+      way out today is "Charge now" from the map, which goes to another
+      charger and plans on from there.
+    - *The driver doesn't stop.* Rolling past a stop doesn't count as
+      reaching it, so guidance keeps leading back to it. A "skip this stop"
+      is missing, and so is noticing that the car left with less than the
+      plan charged: without a level from the car, the re-plan assumes the
+      planned one.

@@ -195,8 +195,8 @@ fun HomeMap(
     navigation: NavigationViewModel,
     /** The end button of [driveBar]. */
     onEndDriving: () -> Unit,
-    /** Sits under the map during a drive; told how many of the drive's waypoints are still ahead. */
-    driveBar: @Composable (waypointsLeft: Int, onEnd: () -> Unit, modifier: Modifier) -> Unit,
+    /** Sits under the map while guidance runs. */
+    driveBar: @Composable (onEnd: () -> Unit, modifier: Modifier) -> Unit,
     onViewportChanged: (BoundingBox?) -> Unit,
     onChargerTapped: (MapCharger) -> Unit,
     /** A numbered route marker, by its 1-based index. */
@@ -278,7 +278,7 @@ fun HomeMap(
     val puckStyle = navigationPuckStyle()
     val routeLine = navigationRouteLine()
     val currentDriveBar by rememberUpdatedState(driveBar)
-    val components = remember { navigationComponents { left, onEnd, modifier -> currentDriveBar(left, onEnd, modifier) } }
+    val components = remember { navigationComponents { onEnd, modifier -> currentDriveBar(onEnd, modifier) } }
     NavigationButtonColors {
         DynamicallyOrientingNavigationView(
             modifier = modifier.onSizeChanged { mapSize = it },
@@ -299,12 +299,22 @@ fun HomeMap(
             FlatBuildings()
             if (route != null) RouteLayers(route, images, onStopTapped)
             if (chargeNow != null && showsCandidates) {
+                // Not during guidance: Ferrostar draws the road it follows.
+                if (!guiding) chargeNow.routeToSelected?.let { RoadToCharger(it.points) }
                 ChargeNowMarkers(chargeNow, images, onCandidateTapped, onCandidateOpened)
             } else {
                 ChargerLayers(chargers, images, onChargerTapped)
             }
         }
     }
+}
+
+@Composable
+@MaplibreComposable
+private fun RoadToCharger(points: List<LatLon>) {
+    if (points.size < 2) return
+    val line = rememberGeoJsonSource(GeoJsonData.Features(LineString(points.map { it.toPosition() })))
+    LineLayer(id = "charge-now-road", source = line, color = const(MaterialTheme.colorScheme.primary), width = const(ROUTE_WIDTH))
 }
 
 /** Dots when zoomed out, pills from [PILL_ZOOM] on. */

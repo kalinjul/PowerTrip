@@ -383,4 +383,7 @@
     <string name="nav_reroute_failed">Couldn't load the new route. Still following the old one.</string>
     <string name="nav_dismiss">Dismiss</string>
     <string name="nav_retry">Try again</string>
+    <string name="nav_stop_reached">Stop reached</string>
+    <string name="nav_charge_until">Charge to %1$d% · until about %2$s</string>
+    <string name="nav_continue">Continue</string>
 </resources>

@@ -18,8 +18,12 @@ import com.stadiamaps.ferrostar.composeui.views.components.InstructionsView
 import com.stadiamaps.ferrostar.ui.formatters.DistanceMeasurementSystem
 import com.stadiamaps.ferrostar.ui.formatters.LocalizedDistanceFormatter
 import org.julakali.powertrip.android.phone.components.RankBadge
+import androidx.compose.ui.platform.LocalContext
+import java.time.Instant
+import java.time.ZoneId
 import org.julakali.powertrip.shared.ui.NavigationArrival
-import uniffi.ferrostar.TripState
+import org.julakali.powertrip.shared.ui.NavigationTarget
+import org.julakali.powertrip.shared.ui.StopReached
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -114,7 +118,7 @@ internal fun navigationRouteLine(): RouteOverlayBuilder {
  * and [driveBar] where its arrival bar was, whose times know nothing of the charging stops.
  */
 internal fun navigationComponents(
-    driveBar: @Composable (waypointsLeft: Int, onEnd: () -> Unit, modifier: Modifier) -> Unit,
+    driveBar: @Composable (onEnd: () -> Unit, modifier: Modifier) -> Unit,
 ) = NavigationViewComponentBuilder.Default(PowerTripNavigationTheme)
     .withInstructionsView { modifier, state ->
         state.visualInstruction?.let { instructions ->
@@ -128,10 +132,18 @@ internal fun navigationComponents(
             )
         }
     }
-    .withProgressView { modifier, state, onTapExit ->
-        val left = (state.tripState as? TripState.Navigating)?.remainingWaypoints?.size
-        if (left != null && onTapExit != null) driveBar(left, onTapExit, modifier)
-    }
+    .withProgressView { modifier, _, onTapExit -> if (onTapExit != null) driveBar(onTapExit, modifier) }
+
+/** The clock [minutes] after the trip's plan was made. */
+@Composable
+internal fun NavigationTarget.clockAfter(minutes: Double): String =
+    etaText(LocalContext.current, minutes, Instant.ofEpochMilli(departedAtEpochMillis).atZone(ZoneId.systemDefault()).toLocalTime())
+
+/** When charging is through, counted from when the driver got there. */
+@Composable
+internal fun StopReached.chargingUntil(): String? = chargeMinutes?.let {
+    etaText(LocalContext.current, it, Instant.ofEpochMilli(arrivedAtEpochMillis).atZone(ZoneId.systemDefault()).toLocalTime())
+}
 
 /** The next thing the driver reaches, as planned: which stop, when, and with how much battery. */
 @Composable
@@ -173,8 +185,10 @@ fun DriveBar(
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                         arrivalTime?.let { Text(it, style = MaterialTheme.typography.labelLarge.tabular, maxLines = 1) }
-                        BatteryIcon(next.socPercent)
-                        LevelText(next.socPercent)
+                        next.socPercent?.let {
+                            BatteryIcon(it)
+                            LevelText(it)
+                        }
                     }
                 }
             }
