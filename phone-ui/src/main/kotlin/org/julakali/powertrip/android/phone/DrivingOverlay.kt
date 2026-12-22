@@ -7,6 +7,7 @@ import org.julakali.powertrip.shared.resources.nav_charge_until
 import org.julakali.powertrip.shared.resources.nav_stop_reached
 import org.julakali.powertrip.shared.ui.StopReached
 import org.julakali.powertrip.android.phone.theme.tabular
+import org.julakali.powertrip.android.phone.theme.DISABLED_ALPHA
 import androidx.compose.ui.res.painterResource
 import kotlin.math.roundToInt
 import androidx.compose.ui.text.style.TextOverflow
@@ -108,18 +109,16 @@ fun BoxScope.DrivingOverlay(
         verticalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier.align(Alignment.TopEnd).padding(top = controlsTop).then(atEndEdge),
     ) {
-        if (muted != null) {
-            RoundControl(
-                rememberVectorPainter(if (muted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp),
-                stringResource(if (muted) Res.string.nav_unmute else Res.string.nav_mute),
-                onToggleMute,
-            )
-        }
-        if (canRecenter) RoundControl(painterResource(R.drawable.ic_near_me), stringResource(Res.string.map_my_location), onRecenter)
-        if (canShowRoute) RoundControl(painterResource(R.drawable.ic_route), stringResource(Res.string.nav_show_route), onShowRoute)
-    }
-    // One tap to the nearest chargers, for when the plan's next stop is too far after all.
-    Box(Modifier.align(Alignment.CenterEnd).then(atEndEdge)) {
+        // All four keep their place; one that would change nothing is dimmed.
+        RoundControl(
+            rememberVectorPainter(if (muted == true) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp),
+            stringResource(if (muted == true) Res.string.nav_unmute else Res.string.nav_mute),
+            onToggleMute,
+            enabled = muted != null,
+        )
+        RoundControl(painterResource(R.drawable.ic_near_me), stringResource(Res.string.map_my_location), onRecenter, enabled = canRecenter)
+        RoundControl(painterResource(R.drawable.ic_route), stringResource(Res.string.nav_show_route), onShowRoute, enabled = canShowRoute)
+        // One tap to the nearest chargers, for when the plan's next stop is too far after all.
         RoundControl(painterResource(R.drawable.ic_battery), stringResource(Res.string.home_pill_charge_now), onChargeNow)
     }
     SessionNotice(sessionState, onRetry, Modifier.align(Alignment.Center))
@@ -129,10 +128,22 @@ fun BoxScope.DrivingOverlay(
 }
 
 @Composable
-private fun RoundControl(icon: Painter, label: String, onClick: () -> Unit) {
-    Surface(onClick = onClick, shape = CircleShape, color = MaterialTheme.colorScheme.surface, shadowElevation = 6.dp, modifier = Modifier.size(48.dp)) {
+private fun RoundControl(icon: Painter, label: String, onClick: () -> Unit, enabled: Boolean = true) {
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surface,
+        shadowElevation = if (enabled) 6.dp else 2.dp,
+        modifier = Modifier.size(48.dp),
+    ) {
         Box(contentAlignment = Alignment.Center) {
-            Icon(icon, contentDescription = label, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+            Icon(
+                icon,
+                contentDescription = label,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (enabled) 1f else DISABLED_ALPHA),
+                modifier = Modifier.size(20.dp),
+            )
         }
     }
 }

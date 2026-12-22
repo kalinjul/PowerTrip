@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -70,7 +72,7 @@ class DrivingOverlayTest {
     }
 
     @Test
-    fun `the camera's buttons show only what would change the view, mute stays`() {
+    fun `a camera button that would change nothing is dimmed, not gone`() {
         var following by mutableStateOf(true)
         var recentered = 0
         compose.setThemedContent {
@@ -87,14 +89,13 @@ class DrivingOverlayTest {
             }
         }
         val recenter = compose.string(Res.string.map_my_location)
-        compose.onNodeWithContentDescription(recenter).assertDoesNotExist()
-        compose.onNodeWithContentDescription(compose.string(Res.string.nav_show_route)).assertIsDisplayed()
-        compose.onNodeWithContentDescription(compose.string(Res.string.nav_mute)).assertIsDisplayed()
+        compose.onNodeWithContentDescription(recenter).assertIsNotEnabled()
+        compose.onNodeWithContentDescription(compose.string(Res.string.nav_show_route)).assertIsEnabled()
+        compose.onNodeWithContentDescription(compose.string(Res.string.nav_mute)).assertIsEnabled()
 
         following = false
-        compose.onNodeWithContentDescription(recenter).performClick()
+        compose.onNodeWithContentDescription(recenter).assertIsEnabled().performClick()
         assertEquals(1, recentered)
-        compose.onNodeWithContentDescription(compose.string(Res.string.nav_mute)).assertIsDisplayed()
     }
 
     private val nextStop = NavigationArrival(stopIndex = 1, name = "EnBW", place = "Barsbüttel", minutesFromStart = 4.0, socPercent = 39.4)
