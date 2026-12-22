@@ -17,8 +17,13 @@ sealed interface NavigationSessionState {
     /**
      * [routeOutdated]: the trip was re-planned, but the new route didn't come
      * and the old one is still guided. [rerouting] while another try runs.
+     * [to]: the waypoints of the route actually guided, the old ones until a new route arrives.
      */
-    data class Navigating(val routeOutdated: Boolean = false, val rerouting: Boolean = false) : NavigationSessionState
+    data class Navigating(
+        val routeOutdated: Boolean = false,
+        val rerouting: Boolean = false,
+        val to: List<LatLon> = emptyList(),
+    ) : NavigationSessionState
 
     /** Waiting for the first fix; routing goes on by itself once it is there. */
     data object NoPosition : NavigationSessionState
@@ -66,7 +71,7 @@ class NavigationSession(private val engine: TurnByTurnEngine, private val locati
             }
             engine.guide(from, wanted)
         }.onSuccess {
-            session.value = NavigationSessionState.Navigating()
+            session.value = NavigationSessionState.Navigating(to = wanted)
         }.onFailure { failure ->
             logWarning("No turn-by-turn route", failure)
             session.value = underWay?.copy(routeOutdated = true, rerouting = false) ?: NavigationSessionState.NoRoute

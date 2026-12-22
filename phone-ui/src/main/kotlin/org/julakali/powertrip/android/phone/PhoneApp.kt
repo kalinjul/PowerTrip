@@ -272,6 +272,7 @@ fun PhoneApp(librariesRes: Int) {
                     atStop = navigationUi.atStop,
                     chargerFirst = navigationUi.chargerFirst,
                     onDriveFix = tripNavigationViewModel::onDriveFix,
+                    onDriveProgress = tripNavigationViewModel::onDriveProgress,
                     onContinueDriving = tripNavigationViewModel::continueDrive,
                     onEndDriving = ::endDriving,
                     onShowStops = { navigator.openFromRoot(ActiveRoute) },
