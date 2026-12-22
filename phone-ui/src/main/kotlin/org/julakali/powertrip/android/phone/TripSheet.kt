@@ -139,6 +139,8 @@ fun TripSheetContent(
     onEditStart: (() -> Unit)? = null,
     /** Set while the plan starts somewhere else: the start button waits, and this offers to start from here instead. */
     onStartFromHere: (() -> Unit)? = null,
+    /** A trip under way leaves out where it began and the drive from there, both behind the driver. */
+    showStart: Boolean = true,
 ) {
     socEditing?.let { SocEditors(it) }
 
@@ -164,6 +166,7 @@ fun TripSheetContent(
             start = start,
             startDistanceKm = startDistanceKm,
             onEditStart = onEditStart,
+            showStart = showStart,
             modifier = Modifier.fillMaxWidth().weight(1f),
         )
         if (onStartNavigation != null) {
@@ -244,13 +247,14 @@ private fun StopCards(
     start: Destination?,
     startDistanceKm: Double?,
     onEditStart: (() -> Unit)?,
+    showStart: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val legs = plan.legs
     val context = LocalContext.current
 
     LazyColumn(modifier = modifier, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
-        item(key = "start") {
+        if (showStart) item(key = "start") {
             EndRow(
                 title = start?.name ?: plan.startAddress ?: stringResource(Res.string.trip_start),
                 subtitle = startSubtitle(start, startDistanceKm),
@@ -266,7 +270,7 @@ private fun StopCards(
         }
         itemsIndexed(plan.stops, key = { _, stop -> stop.site.id }) { i, stop ->
             Column {
-                LegRow(legs[i])
+                if (showStart || i > 0) LegRow(legs[i])
                 StopCard(
                     index = i + 1,
                     stop = stop,
@@ -277,7 +281,7 @@ private fun StopCards(
         }
         item(key = "destination") {
             Column {
-                LegRow(legs.last())
+                if (showStart || plan.stops.isNotEmpty()) LegRow(legs.last())
                 EndRow(
                     title = plan.destination.name,
                     time = etaText(context, plan.totalMinutes, departure),

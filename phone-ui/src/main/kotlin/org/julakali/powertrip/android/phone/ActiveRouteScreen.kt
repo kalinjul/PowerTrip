@@ -223,6 +223,7 @@ fun ActiveRouteScreen(
             onStartNavigation = onStartNavigation,
             // The trip is under way already, guided elsewhere or not at all.
             startLabel = Res.string.nav_continue_here,
+            showStart = false,
         )
     }
 }

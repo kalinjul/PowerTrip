@@ -60,6 +60,8 @@ struct PlanBody: View {
     /// The place picked to start from; `nil` is the current position.
     var start: Destination? = nil
     var startDistanceKm: Double? = nil
+    /// A trip under way leaves out where it began and the drive from there, both behind the driver.
+    var showStart = true
 
     var body: some View {
         VStack(spacing: 0) {
@@ -80,7 +82,8 @@ struct PlanBody: View {
                     now: now,
                     actions: actions,
                     start: start,
-                    startDistanceKm: startDistanceKm
+                    startDistanceKm: startDistanceKm,
+                    showStart: showStart
                 )
                     .padding(.horizontal, 16)
                     .padding(.vertical, 4)
@@ -194,27 +197,30 @@ struct StopRail: View {
     let actions: TripActions
     var start: Destination? = nil
     var startDistanceKm: Double? = nil
+    var showStart = true
 
     var body: some View {
         let last = plan.stops.count + 1
         let legs = plan.legs
         VStack(spacing: 0) {
             let startEdit = actions.startEdit
-            EndRow(
-                title: start?.name ?? plan.startAddress ?? localized("trip_start"),
-                subtitle: startSubtitle(start, distanceKm: startDistanceKm),
-                time: etaText(0, now: now),
-                level: startSocPercent,
-                levelUnknown: localized("trip_dep_now_unknown"),
-                temperatureC: plan.route.startTemperatureC?.doubleValue,
-                editDescription: actions.startSocEdit.map { _ in localized("trip_soc_edit") },
-                onTap: actions.startSocEdit,
-                onTitleTap: startEdit,
-                titleEditDescription: startEdit.map { _ in localized("trip_start_edit") }
-            )
+            if showStart {
+                EndRow(
+                    title: start?.name ?? plan.startAddress ?? localized("trip_start"),
+                    subtitle: startSubtitle(start, distanceKm: startDistanceKm),
+                    time: etaText(0, now: now),
+                    level: startSocPercent,
+                    levelUnknown: localized("trip_dep_now_unknown"),
+                    temperatureC: plan.route.startTemperatureC?.doubleValue,
+                    editDescription: actions.startSocEdit.map { _ in localized("trip_soc_edit") },
+                    onTap: actions.startSocEdit,
+                    onTitleTap: startEdit,
+                    titleEditDescription: startEdit.map { _ in localized("trip_start_edit") }
+                )
+            }
             ForEach(Array(plan.stops.enumerated()), id: \.element.site.id) { offset, stop in
                 let index = offset + 1
-                LegRow(leg: legs[offset])
+                if showStart || offset > 0 { LegRow(leg: legs[offset]) }
                 StopCard(
                     index: index,
                     stop: stop,
@@ -223,7 +229,7 @@ struct StopRail: View {
                 )
                 .accessibilityIdentifier("trip-stop")
             }
-            LegRow(leg: legs[last - 1])
+            if showStart || !plan.stops.isEmpty { LegRow(leg: legs[last - 1]) }
             EndRow(
                 title: plan.destination.name,
                 time: etaText(plan.totalMinutes, now: now),
