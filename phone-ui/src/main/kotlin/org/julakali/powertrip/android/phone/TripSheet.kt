@@ -3,36 +3,23 @@ package org.julakali.powertrip.android.phone
 import android.content.Context
 import android.provider.Settings
 import android.text.format.DateFormat
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowRightAlt
 import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.material.icons.automirrored.outlined.FormatListBulleted
-import androidx.compose.material.icons.outlined.ViewWeek
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
@@ -40,16 +27,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.AssistChip
-import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material.icons.filled.Navigation
 import org.julakali.powertrip.shared.resources.nav_start
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import org.julakali.powertrip.android.phone.components.AppCard
-import org.julakali.powertrip.android.phone.theme.PowerTripMotion
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -69,7 +53,6 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import org.julakali.powertrip.android.phone.R
 import org.julakali.powertrip.android.phone.components.RankBadge
@@ -81,7 +64,6 @@ import org.julakali.powertrip.shared.domain.Destination
 import org.julakali.powertrip.shared.domain.PlannedStop
 import org.julakali.powertrip.shared.domain.TripLeg
 import org.julakali.powertrip.shared.domain.TripPlan
-import org.julakali.powertrip.shared.ui.TripListLayout
 import java.time.Instant
 import java.time.LocalTime
 import java.time.ZoneId
@@ -100,8 +82,6 @@ import org.julakali.powertrip.shared.resources.trip_arrival_soc_edit
 import org.julakali.powertrip.shared.resources.trip_dep_now_unknown
 import org.julakali.powertrip.shared.resources.trip_duration_hours_minutes
 import org.julakali.powertrip.shared.resources.trip_duration_minutes
-import org.julakali.powertrip.shared.resources.trip_layout_list
-import org.julakali.powertrip.shared.resources.trip_layout_tiles
 import org.julakali.powertrip.shared.resources.trip_replan
 import org.julakali.powertrip.shared.resources.trip_soc_confirm
 import org.julakali.powertrip.shared.resources.trip_soc_edit
@@ -113,8 +93,6 @@ import org.julakali.powertrip.shared.resources.trip_summary_charging
 import org.julakali.powertrip.shared.resources.trip_temperature
 import org.julakali.powertrip.shared.resources.trip_summary_distance
 import org.julakali.powertrip.shared.resources.trip_summary_stops
-import org.julakali.powertrip.shared.resources.trip_tile_arrival
-import org.julakali.powertrip.shared.resources.trip_tile_charge
 import org.julakali.powertrip.shared.forUi
 
 /** The charge-level editors behind the trip's start and destination rows. */
@@ -135,12 +113,11 @@ class SocEditing(
     val onArrivalSocDismiss: () -> Unit,
 )
 
-/** The planned trip as sheet content: the stops as cards (or a tile row), then the start button. */
+/** The planned trip as sheet content: the stops as cards, then the start button. */
 @Composable
 fun TripSheetContent(
     plan: TripPlan,
     startSocPercent: Double?,
-    layout: TripListLayout,
     onOpenStop: (PlannedStop) -> Unit,
     /** The charge-level editors behind the start and destination rows; `null` makes both rows read-only. */
     socEditing: SocEditing?,
@@ -171,41 +148,17 @@ fun TripSheetContent(
                     .padding(9.dp),
             )
         }
-        val slide = PowerTripMotion.spatial<IntOffset>()
-        val fade = PowerTripMotion.effects<Float>()
-        AnimatedContent(
-            targetState = layout,
-            transitionSpec = {
-                // Tiles come in from the right, the list from the left; both fill the same box.
-                val forward = targetState == TripListLayout.TILES
-                (slideInHorizontally(slide) { if (forward) it else -it } + fadeIn(fade))
-                    .togetherWith(slideOutHorizontally(slide) { if (forward) -it else it } + fadeOut(fade))
-            },
-            contentAlignment = Alignment.TopStart,
-            label = "trip list layout",
+        StopCards(
+            plan = plan,
+            startSocPercent = startSocPercent,
+            onOpenStop = onOpenStop,
+            socEditing = socEditing,
+            departure = departure,
+            start = start,
+            startDistanceKm = startDistanceKm,
+            onEditStart = onEditStart,
             modifier = Modifier.fillMaxWidth().weight(1f),
-        ) { shown ->
-            when (shown) {
-                TripListLayout.LIST -> StopCards(
-                    plan = plan,
-                    startSocPercent = startSocPercent,
-                    onOpenStop = onOpenStop,
-                    socEditing = socEditing,
-                    departure = departure,
-                    start = start,
-                    startDistanceKm = startDistanceKm,
-                    onEditStart = onEditStart,
-                    modifier = Modifier.fillMaxSize(),
-                )
-                TripListLayout.TILES -> StopTiles(
-                    plan = plan,
-                    onOpenStop = onOpenStop,
-                    departure = departure,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
-        }
-        // Outside the sliding content, so the button stays put.
+        )
         if (onStartNavigation != null) {
             Button(
                 onClick = onStartNavigation,
@@ -569,53 +522,15 @@ private fun MetaLine(text: String) {
     Text(text, style = MaterialTheme.typography.bodySmall.tabular, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
 }
 
-/** The stops as a swipeable row for the collapsed sheet. */
+/** Stops and charging total and the way back into the search; distance and time sit in the header. */
 @Composable
-private fun StopTiles(
-    plan: TripPlan,
-    onOpenStop: (PlannedStop) -> Unit,
-    departure: LocalTime,
-    modifier: Modifier = Modifier,
-) {
-    val context = LocalContext.current
-    // Centred in the room the list would take, so the start button stays where it was.
-    Box(modifier, contentAlignment = Alignment.Center) {
-        LazyRow(
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-        ) {
-            itemsIndexed(plan.stops, key = { _, stop -> stop.site.id }) { i, stop ->
-                val index = i + 1
-                AppCard(
-                    onClick = { onOpenStop(stop) },
-                    modifier = Modifier.width(136.dp),
-                ) {
-                    Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        StopBadge(index)
-                        Text(
-                            stop.site.operator ?: stop.site.name,
-                            style = MaterialTheme.typography.titleSmall,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        MetaLine(stringResource(Res.string.trip_tile_charge, stop.maxPowerKw.roundToInt(), stop.chargeMinutes.roundToInt()))
-                        MetaLine(stringResource(Res.string.trip_tile_arrival, etaText(context, stop.arrivalMinutesFromStart, departure)))
-                    }
-                }
-            }
-        }
-    }
-}
-
-/** Stops and charging total, the layout switch and the way back into the search; distance and time sit in the header. */
-@Composable
-fun TripSummary(plan: TripPlan, layout: TripListLayout, onToggleLayout: () -> Unit, onReplan: () -> Unit) {
+fun TripSummary(plan: TripPlan, onReplan: () -> Unit) {
     Column {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             modifier = Modifier
-                .padding(start = 16.dp, end = 10.dp, top = 2.dp, bottom = 2.dp)
+                .padding(horizontal = 16.dp, vertical = 2.dp)
                 .fillMaxWidth(),
         ) {
             Text(
@@ -628,17 +543,6 @@ fun TripSummary(plan: TripPlan, layout: TripListLayout, onToggleLayout: () -> Un
             )
             Spacer(Modifier.weight(1f))
             ReplanChip(onReplan)
-            IconButton(onClick = onToggleLayout) {
-                Icon(
-                    if (layout == TripListLayout.LIST) Icons.Outlined.ViewWeek else Icons.AutoMirrored.Outlined.FormatListBulleted,
-                    contentDescription = stringResource(
-                        if (layout == TripListLayout.LIST) Res.string.trip_layout_tiles else Res.string.trip_layout_list,
-                    ),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    // ViewWeek fills its grid edge to edge; a touch smaller matches the list glyph's weight.
-                    modifier = Modifier.size(if (layout == TripListLayout.LIST) 16.dp else 18.dp),
-                )
-            }
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     }
@@ -665,9 +569,7 @@ fun UnreachableTripSummary(onReplan: () -> Unit) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
-                // The planned summary's height, which its layout button sets.
-                .heightIn(min = LocalMinimumInteractiveComponentSize.current)
-                .padding(start = 16.dp, end = 10.dp, top = 2.dp, bottom = 2.dp)
+                .padding(horizontal = 16.dp, vertical = 2.dp)
                 .fillMaxWidth(),
         ) {
             Text(

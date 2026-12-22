@@ -3,7 +3,6 @@ import Shared
 
 struct TripActions {
     var replan: () -> Void = {}
-    var layoutToggled: () -> Void = {}
     var stopOpened: (PlannedStop) -> Void = { _ in }
     var sentToMaps: () -> Void = {}
     /// `nil` makes the start row read-only.
@@ -20,19 +19,17 @@ struct TripActions {
 /// The trip sheet's content: a plan, or why there is none.
 struct TripSheetContent: View {
     let trip: TripUiStateSheet
-    let layout: TripListLayout
     let now: Date
     let actions: TripActions
 
     var body: some View {
         if let planned = trip as? TripUiStatePlanned {
             VStack(spacing: 0) {
-                TripSummaryRow(plan: planned.plan, layout: layout, onReplan: actions.replan, onToggleLayout: actions.layoutToggled)
+                TripSummaryRow(plan: planned.plan, onReplan: actions.replan)
                 Divider()
                 PlanBody(
                     plan: planned.plan,
                     startSocPercent: planned.startSocPercent?.doubleValue,
-                    layout: layout,
                     now: now,
                     actions: actions,
                     start: planned.start,
@@ -52,11 +49,10 @@ struct TripSheetContent: View {
     }
 }
 
-/// The plan's stops (rail or tiles) and the two things one does with them; shared with the active route page.
+/// The plan's stops and the two things one does with them; shared with the active route page.
 struct PlanBody: View {
     let plan: TripPlan
     let startSocPercent: Double?
-    let layout: TripListLayout
     let now: Date
     let actions: TripActions
     /// The place picked to start from; `nil` is the current position.
@@ -75,29 +71,18 @@ struct PlanBody: View {
                     .padding(.horizontal, 16)
                     .padding(.vertical, 4)
             }
-            Group {
-                switch layout {
-                case .tiles:
-                    StopTiles(plan: plan, now: now, actions: actions)
-                        .frame(maxHeight: .infinity)
-                        .transition(.move(edge: .trailing).combined(with: .opacity))
-                default:
-                    ScrollView {
-                        StopRail(
-                            plan: plan,
-                            startSocPercent: startSocPercent,
-                            now: now,
-                            actions: actions,
-                            start: start,
-                            startDistanceKm: startDistanceKm
-                        )
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 4)
-                    }
-                    .transition(.move(edge: .leading).combined(with: .opacity))
-                }
+            ScrollView {
+                StopRail(
+                    plan: plan,
+                    startSocPercent: startSocPercent,
+                    now: now,
+                    actions: actions,
+                    start: start,
+                    startDistanceKm: startDistanceKm
+                )
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 4)
             }
-            .animation(.snappy, value: layout)
             TripButtons(onSend: actions.sentToMaps)
         }
     }
@@ -105,9 +90,7 @@ struct PlanBody: View {
 
 private struct TripSummaryRow: View {
     let plan: TripPlan
-    let layout: TripListLayout
     let onReplan: () -> Void
-    let onToggleLayout: () -> Void
 
     var body: some View {
         HStack(spacing: 6) {
@@ -119,19 +102,9 @@ private struct TripSummaryRow: View {
                 .minimumScaleFactor(0.85)
             Spacer(minLength: 4)
             ReplanButton(action: onReplan)
-            Button(action: onToggleLayout) {
-                Image(systemName: layout == .tiles ? "list.bullet" : "rectangle.split.3x1")
-                    .font(.system(size: 15))
-                    .foregroundStyle(.secondary)
-                    .frame(width: 36, height: 36)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(localized(layout == .tiles ? "trip_layout_list" : "trip_layout_tiles"))
         }
-        .padding(.leading, 16)
-        .padding(.trailing, 8)
-        .padding(.vertical, 4)
+        .padding(.horizontal, 16)
+        .frame(minHeight: 44)
     }
 }
 
@@ -561,43 +534,5 @@ struct MetaLine: View {
             .font(.footnote)
             .monospacedDigit()
             .foregroundStyle(.secondary)
-    }
-}
-
-/// The stops as a swipeable row of tiles, for the collapsed sheet.
-private struct StopTiles: View {
-    let plan: TripPlan
-    let now: Date
-    let actions: TripActions
-
-    var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 10) {
-                ForEach(Array(plan.stops.enumerated()), id: \.element.site.id) { offset, stop in
-                    let index = offset + 1
-                    Button {
-                        actions.stopOpened(stop)
-                    } label: {
-                        VStack(alignment: .leading, spacing: 4) {
-                            RankBadge(number: index, color: Brand.operatorColor(stop.site))
-                            Text(stop.site.operator ?? stop.site.name)
-                                .font(.subheadline.weight(.semibold))
-                                .lineLimit(1)
-                            MetaLine(localized("trip_tile_charge", Int32(stop.maxPowerKw.rounded()), Int32(stop.chargeMinutes.rounded())))
-                            MetaLine(localized("trip_tile_arrival", etaText(stop.arrivalMinutesFromStart, now: now)))
-                        }
-                        .padding(10)
-                        .frame(width: 136, alignment: .leading)
-                        .background(
-                            Color(.secondarySystemBackground),
-                            in: RoundedRectangle(cornerRadius: 16)
-                        )
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 8)
-        }
     }
 }

@@ -10,7 +10,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.android.tools.screenshot.PreviewTest
 import org.julakali.powertrip.android.phone.DestinationHeader
-import org.julakali.powertrip.shared.ui.TripListLayout
 import org.julakali.powertrip.android.phone.SocEditing
 import org.julakali.powertrip.android.phone.TripSheetContent
 import org.julakali.powertrip.android.phone.TripSummary
@@ -27,7 +26,6 @@ import org.julakali.powertrip.shared.domain.TripPlan
 
 @Composable
 private fun Sheet(
-    layout: TripListLayout,
     plan: TripPlan = SamplePlan,
     withNavigation: Boolean = false,
     start: Destination? = null,
@@ -38,7 +36,6 @@ private fun Sheet(
         TripSheetContent(
             plan = plan,
             startSocPercent = 80.0,
-            layout = layout,
             onOpenStop = {},
             socEditing = SocEditing(null, null, false, {}, {}, {}, {}, {}, {}, {}, {}),
             onStartNavigation = if (withNavigation) ({}) else null,
@@ -54,13 +51,12 @@ private val Hotel = Destination("Hotel Adlon", LatLon(52.516, 13.380), "Unter de
 @PreviewTest
 @Preview(locale = "de", showBackground = true)
 @Composable
-fun TripSheetListStartEditable() = Sheet(TripListLayout.LIST, plan = SamplePlan.copy(startAddress = "Feldstraße 66, Hamburg"), onEditStart = {})
+fun TripSheetListStartEditable() = Sheet(plan = SamplePlan.copy(startAddress = "Feldstraße 66, Hamburg"), onEditStart = {})
 
 @PreviewTest
 @Preview(locale = "de", showBackground = true)
 @Composable
 fun TripSheetListPickedStart() = Sheet(
-    TripListLayout.LIST,
     plan = SamplePlan.copy(startAddress = Hotel.address),
     start = Hotel,
     startDistanceKm = 255.0,
@@ -76,18 +72,17 @@ fun TripSheetListPickedStartDark() = TripSheetListPickedStart()
 @Preview(name = "trip-sheet-start-light", locale = "de", showBackground = true)
 @Preview(name = "trip-sheet-start-dark", locale = "de", showBackground = true, uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES)
 @Composable
-fun TripSheetWithStart() = Sheet(TripListLayout.LIST, withNavigation = true)
+fun TripSheetWithStart() = Sheet(withNavigation = true)
 
 @PreviewTest
 @Preview(locale = "de", showBackground = true)
 @Composable
-fun TripSheetList() = Sheet(TripListLayout.LIST)
+fun TripSheetList() = Sheet()
 
 @PreviewTest
 @Preview(locale = "de", showBackground = true)
 @Composable
 fun TripSheetListWithTemperatures() = Sheet(
-    TripListLayout.LIST,
     // No stops, so the weather source below the destination is in view.
     plan = SamplePlan.copy(
         stops = emptyList(),
@@ -102,19 +97,9 @@ fun TripSheetListWithTemperatures() = Sheet(
 )
 
 @PreviewTest
-@Preview(locale = "de", showBackground = true)
-@Composable
-fun TripSheetTiles() = Sheet(TripListLayout.TILES)
-
-@PreviewTest
-@Preview(locale = "en", showBackground = true)
-@Composable
-fun TripSheetTilesEnglish() = Sheet(TripListLayout.TILES)
-
-@PreviewTest
 @Preview(locale = "de", showBackground = true, fontScale = 1.5f)
 @Composable
-fun TripSheetListLargeFont() = Sheet(TripListLayout.LIST)
+fun TripSheetListLargeFont() = Sheet()
 
 @PreviewTest
 @Preview(locale = "de", showBackground = true)
@@ -122,18 +107,7 @@ fun TripSheetListLargeFont() = Sheet(TripListLayout.LIST)
 fun TripSummaryList() {
     PreviewScaffold {
         Box(Modifier.width(400.dp)) {
-            TripSummary(plan = SamplePlan, layout = TripListLayout.LIST, onToggleLayout = {}, onReplan = {})
-        }
-    }
-}
-
-@PreviewTest
-@Preview(locale = "de", showBackground = true)
-@Composable
-fun TripSummaryTiles() {
-    PreviewScaffold {
-        Box(Modifier.width(400.dp)) {
-            TripSummary(plan = SamplePlan, layout = TripListLayout.TILES, onToggleLayout = {}, onReplan = {})
+            TripSummary(plan = SamplePlan, onReplan = {})
         }
     }
 }
@@ -153,12 +127,7 @@ fun DestinationHeaderWithPlan() {
 @PreviewTest
 @Preview(locale = "de", showBackground = true, backgroundColor = 0xFF121212, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
-fun TripSheetListDark() = Sheet(TripListLayout.LIST)
-
-@PreviewTest
-@Preview(locale = "de", showBackground = true, backgroundColor = 0xFF121212, uiMode = Configuration.UI_MODE_NIGHT_YES)
-@Composable
-fun TripSheetTilesDark() = Sheet(TripListLayout.TILES)
+fun TripSheetListDark() = Sheet()
 
 @PreviewTest
 @Preview(locale = "de", showBackground = true, backgroundColor = 0xFF121212, uiMode = Configuration.UI_MODE_NIGHT_YES)

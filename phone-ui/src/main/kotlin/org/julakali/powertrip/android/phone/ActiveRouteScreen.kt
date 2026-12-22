@@ -47,7 +47,6 @@ import org.julakali.powertrip.shared.domain.PlannedStop
 import org.julakali.powertrip.shared.ui.ActiveRouteEvent
 import org.julakali.powertrip.shared.ui.ActiveRouteViewModel
 import org.julakali.powertrip.shared.ui.StopReached
-import org.julakali.powertrip.shared.ui.TripListLayout
 import org.koin.androidx.compose.koinViewModel
 import kotlin.math.roundToInt
 import org.julakali.powertrip.shared.resources.Res
@@ -217,7 +216,6 @@ fun ActiveRouteScreen(
         TripSheetContent(
             plan = plan,
             startSocPercent = trip.startSocPercent,
-            layout = TripListLayout.LIST,
             onOpenStop = onOpenStop,
             socEditing = null,
             modifier = Modifier.weight(1f),

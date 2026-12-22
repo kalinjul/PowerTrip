@@ -27,7 +27,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.Composable
 import org.julakali.powertrip.android.phone.theme.PowerTripMotion
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
@@ -35,11 +34,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.dp
 import org.julakali.powertrip.shared.domain.PlannedStop
-import org.julakali.powertrip.shared.ui.TripListLayout
 import org.julakali.powertrip.shared.ui.TripUiState
 import org.julakali.powertrip.shared.ui.TripViewModel
 import org.koin.androidx.compose.koinViewModel
-import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /**
@@ -50,10 +47,8 @@ import kotlin.math.roundToInt
 @Composable
 fun TripSheetScaffold(
     trip: TripUiState.Sheet?,
-    layout: TripListLayout,
     sheetState: SheetState,
     snackbar: SnackbarHostState,
-    onLayoutChanged: (TripListLayout) -> Unit,
     onReplan: () -> Unit,
     onOpenStop: (PlannedStop) -> Unit,
     onStartNavigation: () -> Unit,
@@ -66,11 +61,10 @@ fun TripSheetScaffold(
     viewModel: TripViewModel = koinViewModel(),
     content: @Composable (peek: Dp) -> Unit,
 ) {
-    val scope = rememberCoroutineScope()
     val scaffoldState = rememberBottomSheetScaffoldState(bottomSheetState = sheetState)
     val shown = trip != null && !suspended
     // Without stops there is nothing to expand to.
-    val expandable = layout == TripListLayout.LIST && trip is TripUiState.Planned
+    val expandable = trip is TripUiState.Planned
 
     LaunchedEffect(expandable, suspended) {
         if (!expandable || suspended) sheetState.partialExpand()
@@ -139,26 +133,10 @@ fun TripSheetScaffold(
                                 UnreachableTripContent(trip, socEditing, Modifier.weight(1f), onEditStart = onEditStart)
                             }
                             is TripUiState.Planned -> {
-                                TripSummary(
-                                    trip.plan,
-                                    layout = layout,
-                                    onToggleLayout = {
-                                        if (expandable) {
-                                            // Tiles only exist collapsed: come down first, then slide.
-                                            scope.launch {
-                                                sheetState.partialExpand()
-                                                onLayoutChanged(TripListLayout.TILES)
-                                            }
-                                        } else {
-                                            onLayoutChanged(TripListLayout.LIST)
-                                        }
-                                    },
-                                    onReplan = onReplan,
-                                )
+                                TripSummary(trip.plan, onReplan = onReplan)
                                 TripSheetContent(
                                     plan = trip.plan,
                                     startSocPercent = trip.startSocPercent,
-                                    layout = layout,
                                     onOpenStop = onOpenStop,
                                     onStartNavigation = onStartNavigation,
                                     socEditing = socEditing,

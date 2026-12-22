@@ -1,22 +1,15 @@
 package org.julakali.powertrip.shared.ui
 
-import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.updateAndGet
-
-enum class TripListLayout { LIST, TILES }
+import kotlinx.coroutines.flow.update
 
 data class PhoneAppUiState(
-    val tripLayout: TripListLayout = TripListLayout.LIST,
     /** `null` until the platform has been asked once. */
     val hasLocationPermission: Boolean? = null,
-) {
-    // Tiles fit the peek and never expand.
-    val tripExpandable: Boolean get() = tripLayout == TripListLayout.LIST
-}
+)
 
 /** What the platform has to do next in the location handshake. */
 sealed interface PhoneAppEvent {
@@ -26,10 +19,10 @@ sealed interface PhoneAppEvent {
     data object CheckLocationSettings : PhoneAppEvent
 }
 
-/** Everything around the map: trip layout, location handshake. */
-class PhoneAppViewModel(private val savedState: SavedStateHandle) : ViewModel() {
+/** Everything around the map: the location handshake. */
+class PhoneAppViewModel : ViewModel() {
 
-    private val state = MutableStateFlow(savedState.restoredUiState())
+    private val state = MutableStateFlow(PhoneAppUiState())
     private val events = MutableStateFlow<PhoneAppEvent?>(null)
 
     // Set when the location button had to ask for the permission first.
@@ -41,7 +34,7 @@ class PhoneAppViewModel(private val savedState: SavedStateHandle) : ViewModel() 
 
     /** The grant can change outside the app, so the platform reports it on every resume. */
     fun onLocationPermissionChecked(granted: Boolean) {
-        update { it.copy(hasLocationPermission = granted) }
+        state.update { it.copy(hasLocationPermission = granted) }
     }
 
     fun onLocationPermissionRequested() {
@@ -49,7 +42,7 @@ class PhoneAppViewModel(private val savedState: SavedStateHandle) : ViewModel() 
     }
 
     fun onLocationPermissionResult(granted: Boolean) {
-        update { it.copy(hasLocationPermission = granted) }
+        state.update { it.copy(hasLocationPermission = granted) }
         if (granted && locateAfterPermission) events.value = PhoneAppEvent.CheckLocationSettings
         locateAfterPermission = false
     }
@@ -64,32 +57,7 @@ class PhoneAppViewModel(private val savedState: SavedStateHandle) : ViewModel() 
         }
     }
 
-    fun onTripLayoutChanged(layout: TripListLayout) {
-        update { it.copy(tripLayout = layout) }
-    }
-
     fun onEventHandled() {
         events.value = null
     }
-
-    private fun update(transform: (PhoneAppUiState) -> PhoneAppUiState) {
-        savedState.store(state.updateAndGet(transform))
-    }
 }
-
-private const val KEY_TRIP_LAYOUT = "tripLayout"
-
-// The location grant stays out: the platform re-checks it on every resume,
-// and a stale "granted" would skip the check.
-private fun SavedStateHandle.restoredUiState() = PhoneAppUiState(
-    tripLayout = enum(KEY_TRIP_LAYOUT, TripListLayout.LIST),
-)
-
-private fun SavedStateHandle.store(state: PhoneAppUiState) {
-    this[KEY_TRIP_LAYOUT] = state.tripLayout.name
-}
-
-// Enums travel as their name: the multiplatform SavedState only carries
-// primitives, and an unknown name falls back instead of throwing.
-private inline fun <reified T : Enum<T>> SavedStateHandle.enum(key: String, default: T): T =
-    get<String>(key)?.let { name -> enumValues<T>().firstOrNull { it.name == name } } ?: default
