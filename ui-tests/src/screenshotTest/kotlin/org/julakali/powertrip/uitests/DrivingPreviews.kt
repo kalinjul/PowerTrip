@@ -90,3 +90,20 @@ fun NavigationStopReachedPreview() {
         }
     }
 }
+
+@PreviewTest
+@Preview(name = "navigation-charger-first-light", locale = "de", showBackground = true)
+@Preview(name = "navigation-charger-first-dark", locale = "de", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+fun NavigationChargerFirstPreview() {
+    PreviewScaffold {
+        DriveBar(
+            NavigationArrival(stopIndex = null, name = "EnBW", place = "Glinde", minutesFromStart = null, socPercent = null),
+            arrivalTime = null,
+            onShowStops = {},
+            onEnd = {},
+            modifier = Modifier.width(400.dp),
+            tripBehindTo = "Kiel",
+        )
+    }
+}

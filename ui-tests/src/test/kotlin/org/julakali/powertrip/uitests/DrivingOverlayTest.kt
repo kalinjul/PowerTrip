@@ -17,7 +17,9 @@ import org.julakali.powertrip.shared.resources.Res
 import org.julakali.powertrip.shared.resources.home_pill_charge_now
 import org.julakali.powertrip.shared.resources.nav_charge_until
 import org.julakali.powertrip.shared.resources.nav_continue
+import org.julakali.powertrip.shared.resources.nav_drop_charger
 import org.julakali.powertrip.shared.resources.nav_stop_reached
+import org.julakali.powertrip.shared.resources.nav_then_to
 import org.julakali.powertrip.shared.ui.StopReached
 import org.julakali.powertrip.shared.ui.NavigationArrival
 import org.julakali.powertrip.shared.resources.active_route_end
@@ -92,6 +94,22 @@ class DrivingOverlayTest {
         position = LatLon(53.57, 10.19),
         planCommittedAt = 1L,
     )
+
+    @Test
+    fun `a picked charger's bar shows the trip waiting behind it`() {
+        compose.setThemedContent {
+            DriveBar(
+                NavigationArrival(null, "EnBW", "Glinde", null, null),
+                arrivalTime = null,
+                onShowStops = {},
+                onEnd = {},
+                endLabel = Res.string.nav_drop_charger,
+                tripBehindTo = "Kiel",
+            )
+        }
+        compose.onNodeWithText(compose.string(Res.string.nav_then_to, "Kiel")).assertIsDisplayed()
+        compose.onNodeWithContentDescription(compose.string(Res.string.nav_drop_charger)).assertIsDisplayed()
+    }
 
     @Test
     fun `resting at a stop says what to charge and until when, and goes on at a tap`() {

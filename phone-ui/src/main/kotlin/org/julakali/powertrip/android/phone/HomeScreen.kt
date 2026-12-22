@@ -302,9 +302,17 @@ fun HomeScreen(
                 onEndDriving = onEndDriving,
                 driveBar = { onEnd, barModifier ->
                     val next = drivingTo?.arrivals?.firstOrNull()
+                    val barDensity = LocalDensity.current
+                    DisposableEffect(Unit) { onDispose { onFloatingControlsHeight(0.dp) } }
                     DriveBar(
-                        next, next?.minutesFromStart?.let { drivingTo.clockAfter(it) }, onShowStops = { if (activeRouteEnabled) onShowStops() }, onEnd = onEnd, modifier = barModifier,
+                        next, next?.minutesFromStart?.let { drivingTo.clockAfter(it) }, onShowStops = { if (activeRouteEnabled) onShowStops() }, onEnd = onEnd,
+                        // A snackbar goes above the bar, not over it.
+                        modifier = barModifier.onGloballyPositioned { bar ->
+                            val screenHeight = bar.findRootCoordinates().size.height
+                            onFloatingControlsHeight(with(barDensity) { (screenHeight - bar.boundsInRoot().top).toDp() })
+                        },
                         endLabel = if (chargerFirst) Res.string.nav_drop_charger else Res.string.active_route_end,
+                        tripBehindTo = drivingTo?.destinationName.takeIf { chargerFirst },
                     )
                 },
                 position = uiState.position,

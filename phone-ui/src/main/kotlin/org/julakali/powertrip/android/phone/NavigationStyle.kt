@@ -51,6 +51,7 @@ import org.jetbrains.compose.resources.stringResource
 import org.julakali.powertrip.android.phone.theme.tabular
 import org.julakali.powertrip.shared.resources.Res
 import org.julakali.powertrip.shared.resources.active_route_end
+import org.julakali.powertrip.shared.resources.nav_then_to
 
 /** Ferrostar's cards in the app's colours: card surfaces, the brand purple for what marks the way. */
 internal object PowerTripNavigationTheme : NavigationUITheme by DefaultNavigationUITheme {
@@ -157,13 +158,44 @@ fun DriveBar(
     modifier: Modifier = Modifier,
     /** What the ✕ takes away: the trip, or only a charger picked on the way. */
     endLabel: StringResource = Res.string.active_route_end,
+    /** Where the trip under a picked charger leads; its card peeks out from behind. */
+    tripBehindTo: String? = null,
 ) {
+    Column(
+        // The trip's card tucks under the bar.
+        verticalArrangement = Arrangement.spacedBy(-TRIP_BEHIND_TUCK),
+        modifier = modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+    ) {
+    if (tripBehindTo != null) {
+        Surface(
+            onClick = onShowStops,
+            shape = MaterialTheme.shapes.large,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            shadowElevation = 3.dp,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 6.dp + TRIP_BEHIND_TUCK),
+            ) {
+                Icon(Icons.Filled.Place, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
+                Text(
+                    stringResource(Res.string.nav_then_to, tripBehindTo),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
     Surface(
         onClick = onShowStops,
         shape = CircleShape,
         color = MaterialTheme.colorScheme.surface,
         shadowElevation = 6.dp,
-        modifier = modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+        modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -207,4 +239,7 @@ fun DriveBar(
             }
         }
     }
+    }
 }
+
+private val TRIP_BEHIND_TUCK = 24.dp
