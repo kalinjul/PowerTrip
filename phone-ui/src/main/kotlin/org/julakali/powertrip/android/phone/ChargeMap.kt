@@ -47,7 +47,6 @@ import org.julakali.powertrip.shared.domain.OperatorShortName
 import org.julakali.powertrip.shared.ui.ChargeNowSheetUiState
 import com.stadiamaps.ferrostar.core.NavigationUiState
 import com.stadiamaps.ferrostar.core.NavigationViewModel
-import com.stadiamaps.ferrostar.maplibreui.NavigationMapPuckStyle
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -274,24 +273,32 @@ fun HomeMap(
 
     // One map for browsing and driving: Ferrostar adds its cards, route line and
     // following camera only while it navigates.
-    DynamicallyOrientingNavigationView(
-        modifier = modifier.onSizeChanged { mapSize = it },
-        baseStyle = mapStyle(),
-        navigationMapState = camera.map,
-        viewModel = located,
-        locationPuckStyle = locationPuckStyle(),
-        // The compass and scale bar would sit under the search bar; ours replace them.
-        mapOptions = MapOptions(ornamentOptions = OrnamentOptions(isCompassEnabled = false, isScaleBarEnabled = false)),
-        // Above the trip sheet while browsing; during a drive Ferrostar clears its own cards.
-        ornamentPadding = if (guiding) null else PaddingValues(bottom = bottomInset),
-        onTapExit = onEndDriving,
-    ) {
-        FlatBuildings()
-        if (route != null) RouteLayers(route, images, onStopTapped)
-        if (chargeNow != null && showsCandidates) {
-            ChargeNowMarkers(chargeNow, images, onCandidateTapped, onCandidateOpened)
-        } else {
-            ChargerLayers(chargers, images, onChargerTapped)
+    val puckStyle = navigationPuckStyle()
+    val routeLine = navigationRouteLine()
+    val components = remember { navigationComponents() }
+    NavigationButtonColors {
+        DynamicallyOrientingNavigationView(
+            modifier = modifier.onSizeChanged { mapSize = it },
+            baseStyle = mapStyle(),
+            navigationMapState = camera.map,
+            viewModel = located,
+            locationPuckStyle = puckStyle,
+            theme = PowerTripNavigationTheme,
+            views = components,
+            routeOverlayBuilder = routeLine,
+            // The compass and scale bar would sit under the search bar; ours replace them.
+            mapOptions = MapOptions(ornamentOptions = OrnamentOptions(isCompassEnabled = false, isScaleBarEnabled = false)),
+            // Above the trip sheet while browsing; during a drive Ferrostar clears its own cards.
+            ornamentPadding = if (guiding) null else PaddingValues(bottom = bottomInset),
+            onTapExit = onEndDriving,
+        ) {
+            FlatBuildings()
+            if (route != null) RouteLayers(route, images, onStopTapped)
+            if (chargeNow != null && showsCandidates) {
+                ChargeNowMarkers(chargeNow, images, onCandidateTapped, onCandidateOpened)
+            } else {
+                ChargerLayers(chargers, images, onChargerTapped)
+            }
         }
     }
 }
@@ -398,16 +405,6 @@ private data class DestinationPinKey(val color: Color)
 private fun DestinationPin(color: Color) {
     Icon(Icons.Filled.Place, contentDescription = null, tint = color, modifier = Modifier.size(40.dp))
 }
-
-@Composable
-private fun locationPuckStyle() = NavigationMapPuckStyle(
-    dotFillColorCurrentLocation = MaterialTheme.colorScheme.primary,
-    dotFillColorOldLocation = MaterialTheme.colorScheme.primary,
-    accuracyStrokeColor = Color.Transparent,
-    accuracyFillColor = Color.Transparent,
-    dotStrokeWidth = 2.5.dp,
-    showBearing = false,
-)
 
 private class LocatedNavigation(
     navigation: NavigationViewModel,

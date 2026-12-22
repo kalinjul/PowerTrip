@@ -10,8 +10,10 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import org.julakali.powertrip.android.phone.DrivingOverlay
+import org.julakali.powertrip.android.phone.EndDrive
 import org.julakali.powertrip.android.phone.NavigationSessionState
 import org.julakali.powertrip.shared.resources.Res
+import org.julakali.powertrip.shared.resources.active_route_end
 import org.julakali.powertrip.shared.resources.nav_dismiss
 import org.julakali.powertrip.shared.resources.nav_finding_route
 import org.julakali.powertrip.shared.resources.nav_no_position
@@ -49,6 +51,14 @@ class DrivingOverlayTest {
         screen()
         stopsHandle().performClick()
         assertEquals(1, shownStops)
+    }
+
+    @Test
+    fun `the pill under the map ends the drive`() {
+        var ended = 0
+        compose.setThemedContent { EndDrive(onEnd = { ended++ }) }
+        compose.onNodeWithText(compose.string(Res.string.active_route_end)).performClick()
+        assertEquals(1, ended)
     }
 
     @Test

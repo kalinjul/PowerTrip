@@ -10,6 +10,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.android.tools.screenshot.PreviewTest
 import org.julakali.powertrip.android.phone.DrivingOverlay
+import org.julakali.powertrip.android.phone.EndDrive
 import org.julakali.powertrip.android.phone.NavigationSessionState
 
 @Composable
@@ -50,3 +51,9 @@ fun NavigationRerouteFailedPreview() = Screen(NavigationSessionState.Navigating(
 @Preview(name = "navigation-rerouting-dark", locale = "de", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 fun NavigationReroutingPreview() = Screen(NavigationSessionState.Navigating(routeOutdated = true, rerouting = true))
+
+@PreviewTest
+@Preview(name = "navigation-end-light", locale = "de", showBackground = true)
+@Preview(name = "navigation-end-dark", locale = "de", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+fun NavigationEndPreview() = PreviewScaffold { EndDrive(onEnd = {}, modifier = Modifier.width(400.dp)) }
