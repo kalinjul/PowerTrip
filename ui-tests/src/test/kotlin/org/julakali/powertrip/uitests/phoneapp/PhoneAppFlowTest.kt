@@ -5,6 +5,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.ComponentDialog
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.CompositionLocalProvider
+import org.julakali.powertrip.shared.domain.usecases.CommitTripInteractor
+import org.koin.core.context.GlobalContext
 import org.julakali.powertrip.android.phone.LocalMapRendering
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
@@ -42,7 +44,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.Shadows
 import org.robolectric.shadows.ShadowDialog
-import org.julakali.powertrip.shared.domain.MapsHandoff
 import org.julakali.powertrip.shared.domain.ChargeSite
 import org.julakali.powertrip.shared.resources.Res
 import org.julakali.powertrip.shared.resources.active_route_end
@@ -70,10 +71,6 @@ import org.julakali.powertrip.shared.resources.plan_vehicle_missing
 import org.julakali.powertrip.shared.resources.plan_vehicle_missing_action
 import org.julakali.powertrip.shared.resources.trip_layout_list
 import org.julakali.powertrip.shared.resources.trip_layout_tiles
-import org.julakali.powertrip.shared.resources.trip_section_hint
-import org.julakali.powertrip.shared.resources.trip_section_hint_second
-import org.julakali.powertrip.shared.resources.trip_select_section
-import org.julakali.powertrip.shared.resources.trip_send_maps
 import org.julakali.powertrip.shared.resources.vehicle_remove
 import org.julakali.powertrip.shared.resources.vehicle_remove_confirm
 import org.julakali.powertrip.uitests.textsMatching
@@ -222,7 +219,7 @@ class PhoneAppFlowTest {
     }
 
     @Test
-    fun `aktive route is dimmed until a trip was sent, then shows it until navigieren beenden`() {
+    fun `active route is dimmed without a trip, and shows one under way until it is ended`() {
         launch()
         val pill = compose.string(Res.string.home_pill_active_route)
         compose.onNodeWithText(pill).assertIsNotEnabled()
@@ -231,10 +228,9 @@ class PhoneAppFlowTest {
         waitForTrip()
         showTiles()
         val stops = plannedSites()
-        compose.onNodeWithContentDescription(compose.string(Res.string.trip_send_maps)).performClick()
-        nextStartedUrl()
+        underWayWithoutGuidance()
+        compose.onNodeWithText(pill).assertIsEnabled().performClick()
 
-        // Sending commits: the page is on top, with the same stops.
         waitForText(compose.string(Res.string.active_route_end))
         stops.forEach { compose.onNodeWithText(it.operator!!, substring = true).assertIsDisplayed() }
 
@@ -335,8 +331,8 @@ class PhoneAppFlowTest {
         val showOnMap = compose.string(Res.string.active_route_show_on_map)
         searchAndPick()
         waitForTrip()
-        compose.onNodeWithContentDescription(compose.string(Res.string.trip_send_maps)).performClick()
-        nextStartedUrl()
+        underWayWithoutGuidance()
+        compose.onNodeWithText(pill).performClick()
         waitForText(end)
 
         compose.onNodeWithContentDescription(showOnMap).performClick()
@@ -402,56 +398,15 @@ class PhoneAppFlowTest {
         compose.onNodeWithContentDescription(compose.string(Res.string.trip_layout_list)).assertIsDisplayed()
     }
 
+    /** A trip the app was closed on: still active, nobody guiding. */
+    private fun underWayWithoutGuidance() = runBlocking<Unit> {
+        val commit = GlobalContext.get().get<CommitTripInteractor>()
+        commit(CommitTripInteractor.Params(harness.trips.state.value.planned!!, startSocPercent = 60.0))
+    }
+
     /** The stop rows the planner actually placed, in trip order, by their fake site. */
     private fun plannedSites(): List<ChargeSite> =
         harness.sites.filter { site -> countOf(site.operator!!, substring = true) > 0 }
-
-    private fun nextStartedUrl(): String {
-        val intent = Shadows.shadowOf(compose.activity).nextStartedActivity
-        assertNotNull("no activity was started", intent)
-        assertEquals(Intent.ACTION_VIEW, intent.action)
-        return intent.dataString!!
-    }
-
-    @Test
-    fun `an maps senden hands the whole trip to google maps`() {
-        launch()
-        searchAndPick()
-        waitForTrip()
-        showTiles()
-        val stops = plannedSites()
-        assertTrue("the planner placed no stops", stops.isNotEmpty())
-
-        compose.onNodeWithContentDescription(compose.string(Res.string.trip_send_maps)).performClick()
-
-        val url = nextStartedUrl()
-        // Origin stays "my location", the stops ride along as waypoints, München is the destination.
-        assertEquals(MapsHandoff.directionsUrl(origin = null, destination = harness.muenchen, waypoints = stops.map { it.position }), url)
-        // Sending commits: the active route page takes over.
-        waitForText(compose.string(Res.string.active_route_end))
-    }
-
-    @Test
-    fun `a picked section sends only that stretch`() {
-        launch()
-        searchAndPick()
-        waitForTrip()
-        showTiles()
-        val stops = plannedSites()
-        assertTrue("need two stops for a section", stops.size >= 2)
-
-        compose.onNodeWithText(compose.string(Res.string.trip_select_section)).performClick()
-        waitForText(compose.string(Res.string.trip_section_hint))
-        compose.onNodeWithText(stops[0].operator!!, substring = true).performClick()
-        waitForText(compose.string(Res.string.trip_section_hint_second))
-        compose.onNodeWithText(stops[1].operator!!, substring = true).performClick()
-        compose.onNodeWithContentDescription(compose.string(Res.string.trip_send_maps)).performClick()
-
-        // From stop 1 to stop 2: the first point becomes a waypoint, the last the destination.
-        assertEquals(MapsHandoff.directionsUrl(origin = null, destination = stops[1].position, waypoints = listOf(stops[0].position)), nextStartedUrl())
-        // The whole plan is committed, whatever section went out.
-        waitForText(compose.string(Res.string.active_route_end))
-    }
 
     @Test
     fun `start navigation from a planned stop's detail sheet starts the trip, in the app`() {

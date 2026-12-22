@@ -23,7 +23,6 @@ import org.julakali.powertrip.shared.domain.ConnectorType
 import org.julakali.powertrip.shared.domain.Destination
 import org.julakali.powertrip.shared.domain.Fix
 import org.julakali.powertrip.shared.domain.LatLon
-import org.julakali.powertrip.shared.domain.SectionSelection
 import org.julakali.powertrip.shared.domain.LocationSource
 import org.julakali.powertrip.shared.domain.NetworkPreferences
 import org.julakali.powertrip.shared.domain.PreferencesRepository
@@ -110,24 +109,6 @@ class PhoneViewModelTest {
         assertEquals(preset.usableBatteryKwh / preset.consumptionKwhPer100Km * 100, state.fullRangeKm.getValue(state.selected!!.id), 0.5)
         // Already owned, so the add screen stops offering it.
         assertTrue(addCar.uiState.await { preset !in it.matches }.matches.none { it.name == preset.name })
-    }
-
-    /** The stops between `a` and `b` travel as waypoints and must look selected. */
-    @Test
-    fun `a picked section covers every point between its ends`() {
-        val section = SectionSelection(selecting = true).picked(3).picked(1)
-
-        assertTrue(section.includes(1) && section.includes(2) && section.includes(3))
-        assertTrue(!section.includes(0) && !section.includes(4))
-    }
-
-    @Test
-    fun `a half-picked section covers only the point tapped so far`() {
-        val section = SectionSelection(selecting = true).picked(2)
-
-        assertTrue(section.includes(2))
-        assertTrue(!section.includes(1) && !section.includes(3))
-        assertTrue(!SectionSelection(selecting = true).includes(0), "nothing is selected before the first tap")
     }
 
     /** Issue #17: a filter change must re-run the marker query, not only a viewport change. */

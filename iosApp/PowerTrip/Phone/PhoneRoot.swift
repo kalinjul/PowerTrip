@@ -182,15 +182,12 @@ struct PhoneRoot: View {
                             tripDetent = TripSheetDetents.peek
                             session.phoneApp.onTripLayoutChanged(layout: layout == .tiles ? .list : .tiles)
                         },
-                        selectingToggled: { model.onSectionSelectingToggled() },
-                        pointPicked: { model.onSectionPointPicked(index: Int32($0)) },
                         stopOpened: { session.home.onSiteSelected(site: $0.site) },
                         sentToMaps: {
                             guard let planned = sheet as? TripUiStatePlanned else { return }
                             openInMaps(planned.mapsUrl(app: handoffApp)) { opened in
                                 if opened { model.commit() } else { alert = .message(localized("phone_detail_no_navigation")) }
                             }
-                            model.onSectionSent()
                         },
                         startSocEdit: { model.onStartSocEditRequested() },
                         arrivalSocEdit: { model.onArrivalSocEditRequested() }
@@ -220,8 +217,6 @@ struct PhoneRoot: View {
         let activeRoute = session.activeRoute
         return TripActions(
             replan: { activeRoute.onReplanRequested() },
-            selectingToggled: { activeRoute.onSectionSelectingToggled() },
-            pointPicked: { activeRoute.onSectionPointPicked(index: Int32($0)) },
             stopOpened: { session.home.onSiteSelected(site: $0.site) },
             sentToMaps: {
                 if let url = committed.mapsUrl(app: handoffApp) {
@@ -229,7 +224,6 @@ struct PhoneRoot: View {
                         if !opened { alert = .message(localized("phone_detail_no_navigation")) }
                     }
                 }
-                activeRoute.onSectionSent()
             },
             destinationOpened: {
                 if let url = committed.destinationMapsUrl(app: handoffApp) {

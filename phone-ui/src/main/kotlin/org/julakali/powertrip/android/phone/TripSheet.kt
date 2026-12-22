@@ -9,7 +9,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -36,7 +35,6 @@ import androidx.compose.material.icons.automirrored.outlined.FormatListBulleted
 import androidx.compose.material.icons.outlined.ViewWeek
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -46,8 +44,6 @@ import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.material.icons.filled.Navigation
 import org.julakali.powertrip.shared.resources.nav_start
 import androidx.compose.material3.Text
@@ -79,13 +75,11 @@ import org.julakali.powertrip.android.phone.R
 import org.julakali.powertrip.android.phone.components.RankBadge
 import org.julakali.powertrip.android.phone.components.ChargeLevelKind
 import org.julakali.powertrip.android.phone.components.ChargeLevelSheet
-import org.julakali.powertrip.android.phone.theme.PowerTripColors
 import org.julakali.powertrip.android.phone.theme.tabular
 import org.julakali.powertrip.shared.domain.CommittedTrip
 import org.julakali.powertrip.shared.domain.PlannedStop
 import org.julakali.powertrip.shared.domain.TripLeg
 import org.julakali.powertrip.shared.domain.TripPlan
-import org.julakali.powertrip.shared.domain.SectionSelection
 import org.julakali.powertrip.shared.ui.TripListLayout
 import java.time.Instant
 import java.time.LocalTime
@@ -108,11 +102,6 @@ import org.julakali.powertrip.shared.resources.trip_duration_minutes
 import org.julakali.powertrip.shared.resources.trip_layout_list
 import org.julakali.powertrip.shared.resources.trip_layout_tiles
 import org.julakali.powertrip.shared.resources.trip_replan
-import org.julakali.powertrip.shared.resources.trip_section_hint
-import org.julakali.powertrip.shared.resources.trip_section_hint_second
-import org.julakali.powertrip.shared.resources.trip_select_cancel
-import org.julakali.powertrip.shared.resources.trip_select_section
-import org.julakali.powertrip.shared.resources.trip_send_maps
 import org.julakali.powertrip.shared.resources.trip_soc_confirm
 import org.julakali.powertrip.shared.resources.trip_soc_edit
 import org.julakali.powertrip.shared.resources.trip_stop_missing
@@ -121,7 +110,6 @@ import org.julakali.powertrip.shared.resources.trip_summary_charging
 import org.julakali.powertrip.shared.resources.trip_temperature
 import org.julakali.powertrip.shared.resources.trip_summary_distance
 import org.julakali.powertrip.shared.resources.trip_summary_stops
-import org.julakali.powertrip.shared.resources.phone_detail_navigate
 import org.julakali.powertrip.shared.resources.trip_tile_arrival
 import org.julakali.powertrip.shared.resources.trip_tile_charge
 import org.julakali.powertrip.shared.forUi
@@ -144,40 +132,22 @@ class SocEditing(
     val onArrivalSocDismiss: () -> Unit,
 )
 
-/**
- * The planned trip as sheet content: section hint, then the stops as
- * cards (or a tile row), the send actions at the end.
- *
- * Section selection works on the point sequence start → stops → destination:
- * tap two of them and exactly that section goes to Maps.
- */
+/** The planned trip as sheet content: the stops as cards (or a tile row), then the start button. */
 @Composable
 fun TripSheetContent(
     plan: TripPlan,
     startSocPercent: Double?,
     layout: TripListLayout,
-    // Selectable points along the trip: 0 = start, 1..n = stops, n+1 = destination.
-    selection: SectionSelection,
-    onToggleSelecting: () -> Unit,
-    onPickPoint: (Int) -> Unit,
-    onSectionSent: () -> Unit,
     onOpenStop: (PlannedStop) -> Unit,
-    onSendToMaps: () -> Unit,
     /** The charge-level editors behind the start and destination rows; `null` makes both rows read-only. */
     socEditing: SocEditing?,
     modifier: Modifier = Modifier,
     /** What the stop and arrival times count from: now for a plan, the commit for a trip under way. */
     departure: LocalTime = LocalNow.current(),
-    /** A tap on a destination row that edits no charge level; `null` leaves it inert. */
-    onOpenDestination: (() -> Unit)? = null,
-    /** Our own turn-by-turn; with it, sending to Maps steps back to an icon beside it. */
+    /** `null` where the trip is driven already. */
     onStartNavigation: (() -> Unit)? = null,
     startLabel: StringResource = Res.string.nav_start,
 ) {
-    val selecting = selection.selecting
-    val selectionA = selection.a
-    val selectionB = selection.b
-
     socEditing?.let { SocEditors(it) }
 
     Column(modifier = modifier.fillMaxWidth()) {
@@ -193,107 +163,6 @@ fun TripSheetContent(
                     .padding(9.dp),
             )
         }
-        if (selecting) {
-            val sectionOutline = PowerTripColors.sectionOutline
-            val bothPicked = selectionA != null && selectionB != null
-            val hint = if (selectionA != null && !bothPicked) {
-                stringResource(Res.string.trip_section_hint_second)
-            } else {
-                stringResource(Res.string.trip_section_hint)
-            }
-            Box(
-                Modifier
-                    .padding(horizontal = 16.dp, vertical = 4.dp)
-                    .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.shapes.extraSmall)
-                    .drawBehind {
-                        drawRoundRect(
-                            color = sectionOutline,
-                            style = Stroke(width = 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 8f))),
-                            cornerRadius = CornerRadius(8.dp.toPx()),
-                        )
-                    }
-                    .padding(9.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    hint,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                )
-            }
-        }
-
-        val sendToMaps = {
-            onSendToMaps()
-            onSectionSent()
-        }
-        val actions: @Composable () -> Unit = {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).navigationBarsPadding(),
-            ) {
-                if (onStartNavigation != null) {
-                    // Start drives the whole trip; a section being picked is for Maps.
-                    Button(
-                        onClick = onStartNavigation,
-                        enabled = !selection.selecting,
-                        shape = MaterialTheme.shapes.small,
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Icon(Icons.Filled.Navigation, contentDescription = null, modifier = Modifier.size(15.dp))
-                        Text(stringResource(startLabel), maxLines = 1, modifier = Modifier.padding(start = 6.dp))
-                    }
-                    OutlinedIconButton(
-                        onClick = sendToMaps,
-                        shape = MaterialTheme.shapes.small,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    ) {
-                        Icon(
-                            painterResource(R.drawable.ic_near_me),
-                            contentDescription = stringResource(Res.string.trip_send_maps),
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-                } else {
-                    Button(
-                        onClick = sendToMaps,
-                        shape = MaterialTheme.shapes.small,
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Icon(
-                            painterResource(R.drawable.ic_near_me),
-                            contentDescription = null,
-                            modifier = Modifier.size(15.dp),
-                        )
-                        Text(
-                            stringResource(Res.string.trip_send_maps),
-                            maxLines = 1,
-                            modifier = Modifier.padding(start = 6.dp),
-                        )
-                    }
-                }
-                OutlinedButton(
-                    onClick = onToggleSelecting,
-                    shape = MaterialTheme.shapes.small,
-                    border = BorderStroke(
-                        1.dp,
-                        if (selecting) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-                    ),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = if (selecting) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
-                    ),
-                ) {
-                    Text(
-                        stringResource(
-                            if (selecting) Res.string.trip_select_cancel else Res.string.trip_select_section,
-                        ),
-                    )
-                }
-            }
-        }
-
         val slide = PowerTripMotion.spatial<IntOffset>()
         val fade = PowerTripMotion.effects<Float>()
         AnimatedContent(
@@ -312,26 +181,32 @@ fun TripSheetContent(
                 TripListLayout.LIST -> StopCards(
                     plan = plan,
                     startSocPercent = startSocPercent,
-                    selection = selection,
-                    onPickPoint = onPickPoint,
                     onOpenStop = onOpenStop,
                     socEditing = socEditing,
                     departure = departure,
-                    onOpenDestination = onOpenDestination,
                     modifier = Modifier.fillMaxSize(),
                 )
                 TripListLayout.TILES -> StopTiles(
                     plan = plan,
-                    selection = selection,
-                    onPickPoint = onPickPoint,
                     onOpenStop = onOpenStop,
                     departure = departure,
                     modifier = Modifier.fillMaxSize(),
                 )
             }
         }
-        // Same buttons in both layouts, so they stay put while the content slides.
-        actions()
+        // Outside the sliding content, so the button stays put.
+        if (onStartNavigation != null) {
+            Button(
+                onClick = onStartNavigation,
+                shape = MaterialTheme.shapes.small,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).navigationBarsPadding(),
+            ) {
+                Icon(Icons.Filled.Navigation, contentDescription = null, modifier = Modifier.size(15.dp))
+                Text(stringResource(startLabel), maxLines = 1, modifier = Modifier.padding(start = 6.dp))
+            }
+        } else {
+            Spacer(Modifier.navigationBarsPadding())
+        }
     }
 }
 
@@ -371,19 +246,13 @@ private fun SocEditors(socEditing: SocEditing) {
 private fun StopCards(
     plan: TripPlan,
     startSocPercent: Double?,
-    selection: SectionSelection,
-    onPickPoint: (Int) -> Unit,
     onOpenStop: (PlannedStop) -> Unit,
     socEditing: SocEditing?,
     departure: LocalTime,
-    onOpenDestination: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
-    val selecting = selection.selecting
-    val last = plan.stops.size + 1
     val legs = plan.legs
     val context = LocalContext.current
-    fun picked(index: Int) = selecting && selection.includes(index)
 
     LazyColumn(modifier = modifier, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
         item(key = "start") {
@@ -393,36 +262,31 @@ private fun StopCards(
                 level = startSocPercent,
                 levelUnknown = stringResource(Res.string.trip_dep_now_unknown),
                 temperatureC = plan.route.startTemperatureC,
-                selected = picked(0),
-                onClick = if (selecting) ({ onPickPoint(0) }) else socEditing?.onEditStartSoc,
+                onClick = socEditing?.onEditStartSoc,
                 editDescription = socEditing?.let { stringResource(Res.string.trip_soc_edit) },
             )
         }
         itemsIndexed(plan.stops, key = { _, stop -> stop.site.id }) { i, stop ->
-            val index = i + 1
             Column {
-                LegRow(legs[i], inSection = picked(i) && picked(index))
+                LegRow(legs[i])
                 StopCard(
-                    index = index,
+                    index = i + 1,
                     stop = stop,
                     arrival = etaText(context, stop.arrivalMinutesFromStart, departure),
-                    selected = picked(index),
-                    onClick = { if (selecting) onPickPoint(index) else onOpenStop(stop) },
+                    onClick = { onOpenStop(stop) },
                 )
             }
         }
         item(key = "destination") {
             Column {
-                LegRow(legs.last(), inSection = picked(last - 1) && picked(last))
+                LegRow(legs.last())
                 EndRow(
                     title = plan.destination.name,
                     time = etaText(context, plan.totalMinutes, departure),
                     level = plan.arrivalSocPercent,
                     temperatureC = plan.route.destinationTemperatureC,
-                    selected = picked(last),
-                    onClick = if (selecting) ({ onPickPoint(last) }) else socEditing?.onEditArrivalSoc ?: onOpenDestination,
+                    onClick = socEditing?.onEditArrivalSoc,
                     editDescription = socEditing?.let { stringResource(Res.string.trip_arrival_soc_edit) },
-                    onClickLabel = if (socEditing == null && onOpenDestination != null) stringResource(Res.string.phone_detail_navigate) else null,
                 )
             }
         }
@@ -451,8 +315,6 @@ private fun EndRow(
     /** Stands in for an unknown [level]; without either the row has no second line. */
     levelUnknown: String? = null,
     temperatureC: Double? = null,
-    selected: Boolean = false,
-    onClickLabel: String? = null,
 ) {
     val hasSecondLine = level != null || levelUnknown != null || temperatureC != null
     Column(
@@ -460,8 +322,7 @@ private fun EndRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.large)
-            .then(if (selected) Modifier.background(MaterialTheme.colorScheme.primaryContainer) else Modifier)
-            .then(if (onClick != null) Modifier.clickable(onClickLabel = onClickLabel, onClick = onClick) else Modifier)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(horizontal = CARD_PADDING, vertical = ROW_PADDING),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -504,8 +365,8 @@ private fun EndRow(
 }
 
 @Composable
-private fun StopCard(index: Int, stop: PlannedStop, arrival: String, selected: Boolean, onClick: () -> Unit) {
-    AppCard(onClick = onClick, selected = selected, modifier = Modifier.fillMaxWidth()) {
+private fun StopCard(index: Int, stop: PlannedStop, arrival: String, onClick: () -> Unit) {
+    AppCard(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Column(
             verticalArrangement = Arrangement.spacedBy(LINE_GAP),
             modifier = Modifier.padding(horizontal = CARD_PADDING, vertical = ROW_PADDING),
@@ -555,8 +416,8 @@ private fun StopCard(index: Int, stop: PlannedStop, arrival: String, selected: B
 
 /** The drive to the row below: a dotted line under the markers, time and distance beside it. */
 @Composable
-private fun LegRow(leg: TripLeg, inSection: Boolean) {
-    val dots = if (inSection) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+private fun LegRow(leg: TripLeg) {
+    val dots = MaterialTheme.colorScheme.outline
     Text(
         listOf(
             minutesText(leg.driveMinutes),
@@ -651,15 +512,12 @@ private fun MetaLine(text: String) {
 @Composable
 private fun StopTiles(
     plan: TripPlan,
-    selection: SectionSelection,
-    onPickPoint: (Int) -> Unit,
     onOpenStop: (PlannedStop) -> Unit,
     departure: LocalTime,
     modifier: Modifier = Modifier,
 ) {
-    val selecting = selection.selecting
     val context = LocalContext.current
-    // Centred in the room the list would take, so the action row stays where it was.
+    // Centred in the room the list would take, so the start button stays where it was.
     Box(modifier, contentAlignment = Alignment.Center) {
         LazyRow(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -667,10 +525,8 @@ private fun StopTiles(
         ) {
             itemsIndexed(plan.stops, key = { _, stop -> stop.site.id }) { i, stop ->
                 val index = i + 1
-                val selected = selecting && selection.includes(index)
                 AppCard(
-                    onClick = { if (selecting) onPickPoint(index) else onOpenStop(stop) },
-                    selected = selected,
+                    onClick = { onOpenStop(stop) },
                     modifier = Modifier.width(136.dp),
                 ) {
                     Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {

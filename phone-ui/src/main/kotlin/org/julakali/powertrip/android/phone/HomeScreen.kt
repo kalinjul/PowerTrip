@@ -47,11 +47,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.Composable
 import org.julakali.powertrip.android.phone.theme.PowerTripMotion
 import org.julakali.powertrip.android.phone.theme.PowerTripTheme
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -60,7 +60,6 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.draw.innerShadow
@@ -80,7 +79,6 @@ import org.julakali.powertrip.shared.domain.LatLon
 import org.julakali.powertrip.shared.domain.Fix
 import org.julakali.powertrip.shared.ui.NavigationTarget
 import org.julakali.powertrip.shared.ui.StopReached
-import androidx.compose.ui.platform.LocalContext
 import org.julakali.powertrip.shared.domain.BoundingBox
 import org.julakali.powertrip.shared.domain.ChargeStop
 import org.julakali.powertrip.shared.domain.Destination

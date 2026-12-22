@@ -36,7 +36,9 @@ map-first home, an always-present search bar that plans on a pick (since
 2026-09-21; the trip itself is a sheet over the map) with charging stops from
 the shared `TripPlanner`, "Jetzt laden" (best chargers nearby with an auto-relax filter
 ladder), garage with vehicle presets and consumption slider, the active
-route (the trip last sent to Maps, kept until ended), and Google-Maps hand-off for the whole route, a section, or a single stop.
+route (the trip being driven, kept until ended or arrived), and its own
+turn-by-turn navigation; the Android phone hands nothing to Google Maps any
+more. Android Auto and iOS still do, until they navigate themselves.
 iOS has the core screens (home, plan, charge now, trip, stop detail); the
 garage view is still Android-only.
 

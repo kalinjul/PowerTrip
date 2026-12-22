@@ -18,6 +18,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.OutlinedButton
 import org.julakali.powertrip.android.phone.components.AppSnackbarHost
 import kotlinx.coroutines.launch
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import org.julakali.powertrip.shared.resources.plan_vehicle_missing_action
 import org.julakali.powertrip.shared.resources.plan_vehicle_missing
@@ -27,7 +28,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,7 +47,6 @@ import org.julakali.powertrip.shared.domain.PlannedStop
 import org.julakali.powertrip.shared.ui.ActiveRouteEvent
 import org.julakali.powertrip.shared.ui.ActiveRouteViewModel
 import org.julakali.powertrip.shared.ui.StopReached
-import org.julakali.powertrip.shared.domain.SectionSelection
 import org.julakali.powertrip.shared.ui.TripListLayout
 import org.koin.androidx.compose.koinViewModel
 import kotlin.math.roundToInt
@@ -67,7 +66,6 @@ import org.julakali.powertrip.shared.resources.trip_summary_stops
 @Composable
 fun ActiveRouteRoute(
     onOpenStop: (PlannedStop) -> Unit,
-    onSendToMaps: (String) -> Unit,
     /** Ends the trip; the caller leaves the page. */
     onEnd: () -> Unit,
     onOpenGarage: () -> Unit,
@@ -104,14 +102,8 @@ fun ActiveRouteRoute(
     Box(modifier) {
         ActiveRouteScreen(
             trip = trip,
-            selection = uiState.selection,
             planning = uiState.planning,
-            onToggleSelecting = viewModel::onSectionSelectingToggled,
-            onPickPoint = viewModel::onSectionPointPicked,
-            onSectionSent = viewModel::onSectionSent,
             onOpenStop = onOpenStop,
-            onSendToMaps = { uiState.mapsUrl?.let(onSendToMaps) },
-            onSendDestinationToMaps = { uiState.destinationMapsUrl?.let(onSendToMaps) },
             onReplan = viewModel::onReplanRequested,
             onEnd = onEnd,
             canReplan = uiState.canReplan,
@@ -136,18 +128,11 @@ fun ActiveRouteRoute(
 @Composable
 fun ActiveRouteScreen(
     trip: CommittedTrip,
-    selection: SectionSelection,
     planning: Boolean,
-    onToggleSelecting: () -> Unit,
-    onPickPoint: (Int) -> Unit,
-    onSectionSent: () -> Unit,
     onOpenStop: (PlannedStop) -> Unit,
-    onSendToMaps: () -> Unit,
     onReplan: () -> Unit,
     onEnd: () -> Unit,
     modifier: Modifier = Modifier,
-    /** A tap on the destination row: navigation straight there. */
-    onSendDestinationToMaps: () -> Unit = {},
     /** Off without a position to plan from. */
     canReplan: Boolean = true,
     /** The charge-level prompt before re-planning; `null` while closed. */
@@ -233,16 +218,10 @@ fun ActiveRouteScreen(
             plan = plan,
             startSocPercent = trip.startSocPercent,
             layout = TripListLayout.LIST,
-            selection = selection,
-            onToggleSelecting = onToggleSelecting,
-            onPickPoint = onPickPoint,
-            onSectionSent = onSectionSent,
             onOpenStop = onOpenStop,
-            onSendToMaps = onSendToMaps,
             socEditing = null,
             modifier = Modifier.weight(1f),
             departure = departure,
-            onOpenDestination = onSendDestinationToMaps,
             onStartNavigation = onStartNavigation,
             // The trip is under way already, guided elsewhere or not at all.
             startLabel = Res.string.nav_continue_here,

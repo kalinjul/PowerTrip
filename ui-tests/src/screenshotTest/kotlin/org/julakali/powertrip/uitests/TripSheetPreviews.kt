@@ -21,13 +21,11 @@ import org.julakali.powertrip.shared.ui.TripUiState
 import androidx.compose.foundation.layout.Column
 import org.julakali.powertrip.android.phone.headerLine
 import org.julakali.powertrip.shared.domain.RouteSegment
-import org.julakali.powertrip.shared.domain.SectionSelection
 import org.julakali.powertrip.shared.domain.TripPlan
 
 @Composable
 private fun Sheet(
     layout: TripListLayout,
-    selection: SectionSelection = SectionSelection(),
     plan: TripPlan = SamplePlan,
     withNavigation: Boolean = false,
 ) {
@@ -36,12 +34,7 @@ private fun Sheet(
             plan = plan,
             startSocPercent = 80.0,
             layout = layout,
-            selection = selection,
-            onToggleSelecting = {},
-            onPickPoint = {},
-            onSectionSent = {},
             onOpenStop = {},
-            onSendToMaps = {},
             socEditing = SocEditing(null, null, false, {}, {}, {}, {}, {}, {}, {}, {}),
             onStartNavigation = if (withNavigation) ({}) else null,
         )
@@ -76,11 +69,6 @@ fun TripSheetListWithTemperatures() = Sheet(
         ),
     ),
 )
-
-@PreviewTest
-@Preview(locale = "de", showBackground = true)
-@Composable
-fun TripSheetListSectionPicked() = Sheet(TripListLayout.LIST, SectionSelection(selecting = true, a = 1, b = 2))
 
 @PreviewTest
 @Preview(locale = "de", showBackground = true)
@@ -135,11 +123,6 @@ fun DestinationHeaderWithPlan() {
 @Preview(locale = "de", showBackground = true, backgroundColor = 0xFF121212, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 fun TripSheetListDark() = Sheet(TripListLayout.LIST)
-
-@PreviewTest
-@Preview(locale = "de", showBackground = true, backgroundColor = 0xFF121212, uiMode = Configuration.UI_MODE_NIGHT_YES)
-@Composable
-fun TripSheetListSectionPickedDark() = Sheet(TripListLayout.LIST, SectionSelection(selecting = true, a = 1, b = 2))
 
 @PreviewTest
 @Preview(locale = "de", showBackground = true, backgroundColor = 0xFF121212, uiMode = Configuration.UI_MODE_NIGHT_YES)

@@ -15,7 +15,6 @@ import org.julakali.powertrip.android.phone.ActiveRouteScreen
 import org.julakali.powertrip.android.phone.etaText
 import org.julakali.powertrip.shared.domain.CommittedTrip
 import org.julakali.powertrip.shared.domain.PlannedStop
-import org.julakali.powertrip.shared.domain.SectionSelection
 import org.julakali.powertrip.shared.domain.TripPlan
 import java.time.LocalDate
 import java.time.LocalTime
@@ -36,8 +35,6 @@ import org.julakali.powertrip.shared.resources.soc_dialog_title
 import org.julakali.powertrip.shared.resources.trip_arr
 import org.julakali.powertrip.shared.resources.trip_arrival_soc_edit
 import org.julakali.powertrip.shared.resources.trip_replan
-import org.julakali.powertrip.shared.resources.trip_select_section
-import org.julakali.powertrip.shared.resources.trip_send_maps
 import org.julakali.powertrip.shared.resources.trip_soc_edit
 import org.julakali.powertrip.shared.resources.trip_stop_missing
 
@@ -49,15 +46,11 @@ class ActiveRouteScreenTest {
 
     private class Calls {
         var openedStop: PlannedStop? = null
-        var sentToMaps = false
-        var sentDestinationToMaps = false
         var replanned = false
         var ended = false
-        var toggledSelecting = false
     }
 
     private fun screen(
-        selection: SectionSelection = SectionSelection(),
         socInput: String? = null,
         committedAt: LocalTime = Fixtures.now,
         plan: TripPlan = Fixtures.plan,
@@ -67,16 +60,10 @@ class ActiveRouteScreenTest {
             Box(Modifier.fillMaxSize()) {
                 ActiveRouteScreen(
                     trip = CommittedTrip(plan, startSocPercent = 26.0, committedAtEpochMillis = committedAt.todayEpochMillis()),
-                    selection = selection,
                     planning = false,
-                    onToggleSelecting = { calls.toggledSelecting = true },
-                    onPickPoint = {},
-                    onSectionSent = {},
                     onOpenStop = { calls.openedStop = it },
-                    onSendToMaps = { calls.sentToMaps = true },
                     onReplan = { calls.replanned = true },
                     onEnd = { calls.ended = true },
-                    onSendDestinationToMaps = { calls.sentDestinationToMaps = true },
                     socInput = socInput,
                 )
             }
@@ -143,20 +130,8 @@ class ActiveRouteScreenTest {
     }
 
     @Test
-    fun `tapping the destination sends it to maps`() {
-        val calls = screen()
-        compose.onNodeWithText("München").performClick()
-        assertTrue(calls.sentDestinationToMaps)
-        assertFalse(calls.sentToMaps)
-    }
-
-    @Test
     fun `the buttons do what they say`() {
         val calls = screen()
-        compose.onNodeWithText(compose.string(Res.string.trip_send_maps)).performClick()
-        assertTrue(calls.sentToMaps)
-        compose.onNodeWithText(compose.string(Res.string.trip_select_section)).performClick()
-        assertTrue(calls.toggledSelecting)
         compose.onNodeWithText(compose.string(Res.string.trip_replan)).performClick()
         assertTrue(calls.replanned)
         compose.onNodeWithText(compose.string(Res.string.active_route_end)).performClick()

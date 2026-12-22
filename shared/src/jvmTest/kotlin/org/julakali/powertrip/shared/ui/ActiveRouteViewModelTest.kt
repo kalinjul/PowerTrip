@@ -22,7 +22,6 @@ import kotlinx.coroutines.flow.flowOf
 import org.julakali.powertrip.shared.domain.LatLon
 import org.julakali.powertrip.shared.domain.MapsHandoff
 import org.julakali.powertrip.shared.domain.NavigationApp
-import org.julakali.powertrip.shared.domain.SectionSelection
 import org.julakali.powertrip.shared.domain.LocationSource
 import org.julakali.powertrip.shared.domain.NetworkPreferences
 import org.julakali.powertrip.shared.domain.Route
@@ -251,28 +250,10 @@ class ActiveRouteViewModelTest {
     }
 
     @Test
-    fun `the maps url follows the section selection`() = runBlocking {
+    fun `the destination url leads straight to the destination, without the stops`() = runBlocking {
         commitFromHamburg()
         val viewModel = viewModel()
         viewModel.uiState.first { it.trip != null }
-
-        viewModel.onSectionSelectingToggled()
-        viewModel.onSectionPointPicked(0)
-        viewModel.onSectionPointPicked(1)
-
-        assertTrue(viewModel.uiState.value.mapsUrl!!.contains("48.137"))
-        viewModel.onSectionSent()
-        assertEquals(SectionSelection(), viewModel.uiState.value.selection)
-    }
-
-    @Test
-    fun `the destination url leads straight to the destination, whatever section is picked`() = runBlocking {
-        commitFromHamburg()
-        val viewModel = viewModel()
-        viewModel.uiState.first { it.trip != null }
-        viewModel.onSectionSelectingToggled()
-        viewModel.onSectionPointPicked(0)
-        viewModel.onSectionPointPicked(1)
 
         val destination = plan(hamburg).destination.position
         val state = viewModel.uiState.value

@@ -4,8 +4,6 @@ import Shared
 struct TripActions {
     var replan: () -> Void = {}
     var layoutToggled: () -> Void = {}
-    var selectingToggled: () -> Void = {}
-    var pointPicked: (Int) -> Void = { _ in }
     var stopOpened: (PlannedStop) -> Void = { _ in }
     var sentToMaps: () -> Void = {}
     /// `nil` makes the start row read-only.
@@ -32,7 +30,6 @@ struct TripSheetContent: View {
                 PlanBody(
                     plan: planned.plan,
                     startSocPercent: planned.startSocPercent?.doubleValue,
-                    selection: planned.selection,
                     layout: layout,
                     now: now,
                     actions: actions
@@ -55,7 +52,6 @@ struct TripSheetContent: View {
 struct PlanBody: View {
     let plan: TripPlan
     let startSocPercent: Double?
-    let selection: SectionSelection
     let layout: TripListLayout
     let now: Date
     let actions: TripActions
@@ -72,20 +68,15 @@ struct PlanBody: View {
                     .padding(.horizontal, 16)
                     .padding(.vertical, 4)
             }
-            if selection.selecting {
-                SectionHint(waitingForSecond: selection.a != nil && selection.b == nil)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 6)
-            }
             Group {
                 switch layout {
                 case .tiles:
-                    StopTiles(plan: plan, selection: selection, now: now, actions: actions)
+                    StopTiles(plan: plan, now: now, actions: actions)
                         .frame(maxHeight: .infinity)
                         .transition(.move(edge: .trailing).combined(with: .opacity))
                 default:
                     ScrollView {
-                        StopRail(plan: plan, startSocPercent: startSocPercent, selection: selection, now: now, actions: actions)
+                        StopRail(plan: plan, startSocPercent: startSocPercent, now: now, actions: actions)
                             .padding(.horizontal, 16)
                             .padding(.vertical, 4)
                     }
@@ -93,7 +84,7 @@ struct PlanBody: View {
                 }
             }
             .animation(.snappy, value: layout)
-            TripButtons(selecting: selection.selecting, onSend: actions.sentToMaps, onToggleSelecting: actions.selectingToggled)
+            TripButtons(onSend: actions.sentToMaps)
         }
     }
 }
@@ -162,27 +153,8 @@ struct ReplanButton: View {
     }
 }
 
-private struct SectionHint: View {
-    let waitingForSecond: Bool
-
-    var body: some View {
-        Text(localized(waitingForSecond ? "trip_section_hint_second" : "trip_section_hint"))
-            .font(.footnote.weight(.medium))
-            .foregroundStyle(Brand.onPrimaryContainer)
-            .frame(maxWidth: .infinity)
-            .padding(9)
-            .background(Brand.primaryContainer, in: RoundedRectangle(cornerRadius: 8))
-            .overlay(
-                RoundedRectangle(cornerRadius: 8)
-                    .strokeBorder(Brand.sectionOutline, style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
-            )
-    }
-}
-
 private struct TripButtons: View {
-    let selecting: Bool
     let onSend: () -> Void
-    let onToggleSelecting: () -> Void
 
     var body: some View {
         HStack(spacing: 8) {
@@ -194,13 +166,6 @@ private struct TripButtons: View {
             }
             .brandProminent()
             .accessibilityIdentifier("send-to-maps")
-            Button(action: onToggleSelecting) {
-                Text(localized(selecting ? "trip_select_cancel" : "trip_select_section"))
-                    .lineLimit(1)
-            }
-            .buttonStyle(.bordered)
-            .tint(Brand.primary)
-            .fixedSize()
         }
         .controlSize(.large)
         .padding(.horizontal, 16)
@@ -216,12 +181,10 @@ private let rowPadding: CGFloat = 9
 private let lineGap: CGFloat = 3
 private let secondLineInset = markerSize + markerGap
 
-/// Start, a card per stop and the destination, the drives between them on a dotted line;
-/// while picking a section, a tap picks the point.
+/// Start, a card per stop and the destination, the drives between them on a dotted line.
 struct StopRail: View {
     let plan: TripPlan
     let startSocPercent: Double?
-    let selection: SectionSelection
     let now: Date
     let actions: TripActions
 
@@ -235,31 +198,28 @@ struct StopRail: View {
                 level: startSocPercent,
                 levelUnknown: localized("trip_dep_now_unknown"),
                 temperatureC: plan.route.startTemperatureC?.doubleValue,
-                selected: picked(0),
                 editDescription: actions.startSocEdit.map { _ in localized("trip_soc_edit") },
-                onTap: selection.selecting ? { actions.pointPicked(0) } : actions.startSocEdit
+                onTap: actions.startSocEdit
             )
             ForEach(Array(plan.stops.enumerated()), id: \.element.site.id) { offset, stop in
                 let index = offset + 1
-                LegRow(leg: legs[offset], inSection: picked(offset) && picked(index))
+                LegRow(leg: legs[offset])
                 StopCard(
                     index: index,
                     stop: stop,
                     arrival: etaText(stop.arrivalMinutesFromStart, now: now),
-                    selected: picked(index),
-                    onTap: { selection.selecting ? actions.pointPicked(index) : actions.stopOpened(stop) }
+                    onTap: { actions.stopOpened(stop) }
                 )
                 .accessibilityIdentifier("trip-stop")
             }
-            LegRow(leg: legs[last - 1], inSection: picked(last - 1) && picked(last))
+            LegRow(leg: legs[last - 1])
             EndRow(
                 title: plan.destination.name,
                 time: etaText(plan.totalMinutes, now: now),
                 level: plan.arrivalSocPercent,
                 temperatureC: plan.route.destinationTemperatureC?.doubleValue,
-                selected: picked(last),
                 editDescription: actions.arrivalSocEdit.map { _ in localized("trip_arrival_soc_edit") },
-                onTap: selection.selecting ? { actions.pointPicked(last) } : (actions.arrivalSocEdit ?? actions.destinationOpened)
+                onTap: actions.arrivalSocEdit ?? actions.destinationOpened
             )
             if let attribution = plan.route.endTemperaturesAttribution {
                 Text(attribution)
@@ -270,10 +230,6 @@ struct StopRail: View {
                     .padding(.vertical, 8)
             }
         }
-    }
-
-    private func picked(_ index: Int) -> Bool {
-        selection.selecting && selection.includes(index: Int32(index))
     }
 }
 
@@ -320,7 +276,6 @@ private struct EndRow: View {
     /// Stands in for an unknown level; without either the row has no second line.
     var levelUnknown: String? = nil
     var temperatureC: Double? = nil
-    var selected = false
     /// Names what a tap edits and shows the pen; `nil` on a row that edits nothing.
     let editDescription: String?
     let onTap: (() -> Void)?
@@ -361,7 +316,6 @@ private struct EndRow: View {
         .padding(.horizontal, cardPadding)
         .padding(.vertical, rowPadding)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(selected ? Brand.primaryContainer : Color.clear, in: RoundedRectangle(cornerRadius: 16))
         .contentShape(Rectangle())
         .onTapGesture { onTap?() }
         .accessibilityElement(children: .combine)
@@ -374,7 +328,6 @@ private struct StopCard: View {
     let index: Int
     let stop: PlannedStop
     let arrival: String
-    let selected: Bool
     let onTap: () -> Void
 
     var body: some View {
@@ -414,18 +367,16 @@ private struct StopCard: View {
             .padding(.horizontal, cardPadding)
             .padding(.vertical, rowPadding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(selected ? Brand.primaryContainer : Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16))
+            .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16))
         }
         .buttonStyle(.plain)
-        .foregroundStyle(selected ? Brand.onPrimaryContainer : .primary)
-        .accessibilityAddTraits(selected ? .isSelected : [])
+        .foregroundStyle(.primary)
     }
 }
 
 /// The drive to the row below: a dotted line under the markers, time and distance beside it.
 private struct LegRow: View {
     let leg: TripLeg
-    let inSection: Bool
 
     var body: some View {
         Text("\(durationText(leg.driveMinutes)) · \(localized("trip_summary_distance", Int32(leg.distanceKm.rounded())))")
@@ -443,7 +394,7 @@ private struct LegRow: View {
                         path.move(to: CGPoint(x: x, y: 2))
                         path.addLine(to: CGPoint(x: x, y: box.size.height - 2))
                     }
-                    .stroke(inSection ? Brand.primary : Color(.separator), style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [0, 5]))
+                    .stroke(Color(.separator), style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [0, 5]))
                 }
             }
     }
@@ -526,7 +477,6 @@ struct MetaLine: View {
 /// The stops as a swipeable row of tiles, for the collapsed sheet.
 private struct StopTiles: View {
     let plan: TripPlan
-    let selection: SectionSelection
     let now: Date
     let actions: TripActions
 
@@ -535,9 +485,8 @@ private struct StopTiles: View {
             HStack(spacing: 10) {
                 ForEach(Array(plan.stops.enumerated()), id: \.element.site.id) { offset, stop in
                     let index = offset + 1
-                    let selected = selection.selecting && selection.includes(index: Int32(index))
                     Button {
-                        selection.selecting ? actions.pointPicked(index) : actions.stopOpened(stop)
+                        actions.stopOpened(stop)
                     } label: {
                         VStack(alignment: .leading, spacing: 4) {
                             RankBadge(number: index, color: Brand.operatorColor(stop.site))
@@ -550,7 +499,7 @@ private struct StopTiles: View {
                         .padding(10)
                         .frame(width: 136, alignment: .leading)
                         .background(
-                            selected ? Brand.primaryContainer : Color(.secondarySystemBackground),
+                            Color(.secondarySystemBackground),
                             in: RoundedRectangle(cornerRadius: 16)
                         )
                     }

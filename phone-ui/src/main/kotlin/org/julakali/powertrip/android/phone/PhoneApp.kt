@@ -19,12 +19,11 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material3.rememberStandardBottomSheetState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -32,7 +31,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import org.julakali.powertrip.shared.ChargeStopFormatter
 import org.julakali.powertrip.shared.domain.ChargeFilters
 import org.julakali.powertrip.shared.domain.ChargeMode
 import org.julakali.powertrip.shared.domain.ChargeStop
@@ -54,7 +52,6 @@ import org.koin.androidx.compose.koinViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import java.time.LocalTime
-import kotlin.math.roundToInt
 import org.julakali.powertrip.shared.Texts
 import org.julakali.powertrip.shared.resources.Res
 import org.julakali.powertrip.shared.resources.active_route_ended
@@ -62,10 +59,8 @@ import org.julakali.powertrip.shared.resources.garage_added
 import org.julakali.powertrip.shared.resources.plan_failed_no_connection
 import org.julakali.powertrip.shared.resources.plan_vehicle_missing
 import org.julakali.powertrip.shared.resources.plan_vehicle_missing_action
-import org.julakali.powertrip.shared.resources.trip_maps_sent
 import org.julakali.powertrip.shared.resources.trip_stop_times
 import org.jetbrains.compose.resources.getString
-import org.julakali.powertrip.shared.resources.phone_detail_no_navigation
 import org.julakali.powertrip.android.phone.components.garageActionVisuals
 
 /**
@@ -120,11 +115,6 @@ fun PhoneApp(librariesRes: Int) {
         scope.launch { sheetState.partialExpand() }
     }
 
-    fun openInMaps(link: String): Boolean =
-        context.openMapsLink(link).also { opened ->
-            if (!opened) snackbar.show(scope, Texts.string(Res.string.phone_detail_no_navigation))
-        }
-
     // Ends the drive and its trip in one; a mis-tap on the map's ✕ is one "Undo" away.
     fun endTrip() {
         tripNavigationViewModel.end()
@@ -145,10 +135,6 @@ fun PhoneApp(librariesRes: Int) {
             TripNavigationEvent.Arrived -> snackbar.show(scope, Texts.string(Res.string.nav_arrived))
         }
         tripNavigationViewModel.onEventHandled()
-    }
-
-    fun sendToMaps(link: String) {
-        if (openInMaps(link)) snackbar.show(scope, Texts.string(Res.string.trip_maps_sent))
     }
 
     LocationHandshakeEffects(phoneAppViewModel, onSettled = homeViewModel::onLocateRequested)
@@ -201,10 +187,6 @@ fun PhoneApp(librariesRes: Int) {
             // Same destination, today's settings; the charge level is asked for unless the car reports it.
             onReplan = tripViewModel::onReplanRequested,
             onOpenStop = { stop -> homeViewModel.onSiteSelected(stop.site) },
-            // Sending is committing: the plan becomes the active route, whose page is confirmation enough.
-            onSendToMaps = { url ->
-                if (openInMaps(url)) tripViewModel.commit()
-            },
             onStartNavigation = tripViewModel::start,
             floatingControlsHeight = floatingControlsHeight,
             viewModel = tripViewModel,
@@ -295,7 +277,6 @@ fun PhoneApp(librariesRes: Int) {
         preferredNetworkCount = drawerUi.preferredNetworkCount,
         onCarAdded = { preset -> snackbar.show(scope, Texts.string(Res.string.garage_added, preset.name)) },
         onOpenStop = { stop -> homeViewModel.onSiteSelected(stop.site) },
-        onSendToMaps = ::sendToMaps,
         onTripEnded = ::endTrip,
         activeRouteTitle = activeRouteTitle,
         onShowActiveRouteOnMap = activeRouteViewModel::onShowOnMap,

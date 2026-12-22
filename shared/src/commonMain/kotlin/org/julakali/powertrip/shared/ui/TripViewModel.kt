@@ -12,7 +12,6 @@ import org.julakali.powertrip.shared.domain.usecases.CommitTripInteractor
 import org.julakali.powertrip.shared.domain.TripPlan
 import org.julakali.powertrip.shared.domain.NavigationApp
 import org.julakali.powertrip.shared.domain.mapsUrl
-import org.julakali.powertrip.shared.domain.SectionSelection
 import org.julakali.powertrip.shared.domain.TripPlanResult
 import org.julakali.powertrip.shared.domain.reportedByCar
 import org.julakali.powertrip.shared.domain.SOC_RANGE
@@ -58,17 +57,15 @@ sealed interface TripUiState {
         val plan: TripPlan,
         val startPosition: LatLon?,
         override val startSocPercent: Double?,
-        val selection: SectionSelection = SectionSelection(),
         override val socInput: String? = null,
         override val arrivalSocInput: String? = null,
         override val socAskedForReplan: Boolean = false,
     ) : Sheet {
         override val destination: Destination get() = plan.destination
 
-        /** What "An Maps senden" hands over: the picked section, or the whole trip. */
-        val mapsUrl: String get() = plan.mapsUrl(startPosition, selection)
+        val mapsUrl: String get() = plan.mapsUrl()
 
-        fun mapsUrl(app: NavigationApp): String = plan.mapsUrl(startPosition, selection, app)
+        fun mapsUrl(app: NavigationApp): String = plan.mapsUrl(app)
     }
 
     data class Unreachable(
@@ -115,7 +112,6 @@ class TripViewModel(
 ) : ViewModel() {
 
     private val isPlanning = combine(planTrip.inProgress, replanWithArrivalSoc.inProgress) { plan, replan -> plan || replan }
-    private val selection = MutableStateFlow(SectionSelection())
     private val socEditor = MutableStateFlow<String?>(null)
     private val socAskedForReplan = MutableStateFlow(false)
     private val arrivalSocEditor = MutableStateFlow<String?>(null)
@@ -126,13 +122,12 @@ class TripViewModel(
     val uiState: StateFlow<TripUiState> = combine(
         trips.state,
         isPlanning,
-        selection,
         socEditor,
         arrivalSocEditor,
         vehicles.manualSocPercent,
         feature.currentFix,
         socAskedForReplan,
-    ) { trip, planning, sectionSelection, socInput, arrivalSocInput, socPercent, fix, askedForReplan ->
+    ) { trip, planning, socInput, arrivalSocInput, socPercent, fix, askedForReplan ->
         val plan = trip.planned
         val unreachable = trip.unreachable
         val destination = trip.destination
@@ -151,7 +146,6 @@ class TripViewModel(
                 plan = plan,
                 startPosition = fix?.position,
                 startSocPercent = socPercent,
-                selection = sectionSelection,
                 socInput = socInput,
                 arrivalSocInput = arrivalSocInput,
                 socAskedForReplan = askedForReplan,
@@ -166,7 +160,7 @@ class TripViewModel(
      */
     fun plan(destination: Destination, socPercent: Double? = null) {
         val from = feature.currentFix.value?.position ?: return
-        // A new plan starts with a clean selection and closed editors.
+        // A new plan starts with closed editors.
         resetEditing()
         viewModelScope.launch {
             // Persisted alongside, so the plan starts at once.
@@ -184,7 +178,6 @@ class TripViewModel(
     }
 
     private fun resetEditing() {
-        selection.value = SectionSelection()
         socEditor.value = null
         arrivalSocEditor.value = null
     }
@@ -281,19 +274,6 @@ class TripViewModel(
                 .onSuccess { result -> result?.let(::onPlanned) }
                 .onFailure { events.value = TripEvent.NoConnection }
         }
-    }
-
-    fun onSectionSelectingToggled() {
-        selection.value = selection.value.toggled()
-    }
-
-    fun onSectionPointPicked(index: Int) {
-        selection.value = selection.value.picked(index)
-    }
-
-    /** After a section went to Maps the mode ends. */
-    fun onSectionSent() {
-        selection.value = SectionSelection()
     }
 
     fun onEventHandled() {

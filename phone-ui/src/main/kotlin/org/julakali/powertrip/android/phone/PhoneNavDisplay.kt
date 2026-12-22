@@ -49,7 +49,6 @@ fun PhoneNavDisplay(
     preferredNetworkCount: Int,
     onCarAdded: (VehiclePreset) -> Unit,
     onOpenStop: (PlannedStop) -> Unit,
-    onSendToMaps: (String) -> Unit,
     onTripEnded: () -> Unit,
     /** The committed destination's name, the active route page's title. */
     activeRouteTitle: String?,
@@ -145,7 +144,6 @@ fun PhoneNavDisplay(
                 ) { pagePadding ->
                     ActiveRouteRoute(
                         onOpenStop = onOpenStop,
-                        onSendToMaps = onSendToMaps,
                         onEnd = {
                             navigator.back()
                             onTripEnded()
