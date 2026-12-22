@@ -33,6 +33,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.stadiamaps.ferrostar.composeui.config.NavigationViewComponentBuilder
+import com.stadiamaps.ferrostar.composeui.config.VisualNavigationViewConfig
 import com.stadiamaps.ferrostar.composeui.config.withProgressView
 import com.stadiamaps.ferrostar.composeui.theme.DefaultNavigationUITheme
 import com.stadiamaps.ferrostar.composeui.theme.InstructionRowTheme
@@ -74,6 +75,9 @@ internal object PowerTripNavigationTheme : NavigationUITheme by DefaultNavigatio
     override val buttonSize: DpSize
         @Composable get() = DpSize(48.dp, 48.dp)
 }
+
+/** No zoom buttons: the map pinches. */
+internal val NAVIGATION_CONTROLS = VisualNavigationViewConfig(showMute = true, showRecenter = true)
 
 /** Ferrostar's round buttons take the floating button's colours; these make them the home map's buttons. */
 @Composable

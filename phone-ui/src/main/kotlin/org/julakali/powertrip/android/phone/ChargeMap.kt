@@ -287,6 +287,7 @@ fun HomeMap(
             viewModel = located,
             locationPuckStyle = puckStyle,
             theme = PowerTripNavigationTheme,
+            config = NAVIGATION_CONTROLS,
             views = components,
             routeOverlayBuilder = routeLine,
             // The compass and scale bar would sit under the search bar; ours replace them.
