@@ -34,6 +34,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class ChargeNowViewModelTest {
 
@@ -137,23 +138,24 @@ class ChargeNowViewModelTest {
         fixes.emit(Fix(here, null, null, 0L))
         val viewModel = viewModel()
         viewModel.onSheetOpened()
-        assertEquals(null, viewModel.awaitOpen { it.selected != null }.routeToSelected)
+        viewModel.awaitOpen { it.routeToSelected != null }
 
         viewModel.onCandidateSelected("further")
 
-        assertEquals(road, viewModel.awaitOpen { it.routeToSelected != null }.routeToSelected)
-        assertEquals(listOf(here to further.position), routes.plainRoutes)
+        assertEquals(road, viewModel.awaitOpen { it.selected?.site?.id == "further" && it.routeToSelected != null }.routeToSelected)
+        assertEquals(here to further.position, routes.plainRoutes.last())
     }
 
     @Test
-    fun `the nearest station is not routed to until the driver picks it`() = runBlocking<Unit> {
+    fun `the nearest station gets its road without a tap`() = runBlocking<Unit> {
         fixes.emit(Fix(here, null, null, 0L))
         val viewModel = viewModel()
 
         viewModel.onSheetOpened()
-        viewModel.awaitOpen { it.selected != null }
 
-        assertEquals(emptyList(), routes.plainRoutes)
+        val open = viewModel.awaitOpen { it.routeToSelected != null }
+        assertEquals(road, open.routeToSelected)
+        assertEquals(listOf(here to open.selected!!.site.position), routes.plainRoutes)
     }
 
     @Test
@@ -164,10 +166,10 @@ class ChargeNowViewModelTest {
         viewModel.awaitOpen { it.selected != null }
 
         viewModel.onCandidateSelected("further")
-        viewModel.awaitOpen { it.routeToSelected != null }
+        viewModel.awaitOpen { it.selected?.site?.id == "further" && it.routeToSelected != null }
         viewModel.onCandidateSelected("further")
 
-        assertEquals(1, routes.plainRoutes.size)
+        assertEquals(1, routes.plainRoutes.count { it.second == further.position })
         assertEquals(road, viewModel.awaitOpen { it.selected?.site?.id == "further" }.routeToSelected)
     }
 
@@ -182,22 +184,24 @@ class ChargeNowViewModelTest {
         viewModel.onCandidateSelected("further")
 
         assertEquals(null, viewModel.awaitOpen { it.selected?.site?.id == "further" }.routeToSelected)
-        assertEquals(1, routes.plainRoutes.size)
+        assertEquals(1, routes.plainRoutes.count { it.second == further.position })
     }
 
     @Test
-    fun `reopening the sheet forgets the road of the last pick`() = runBlocking<Unit> {
+    fun `reopening the sheet is back on the nearest and its road`() = runBlocking<Unit> {
         fixes.emit(Fix(here, null, null, 0L))
         val viewModel = viewModel()
         viewModel.onSheetOpened()
         viewModel.awaitOpen { it.selected != null }
         viewModel.onCandidateSelected("further")
-        viewModel.awaitOpen { it.routeToSelected != null }
+        viewModel.awaitOpen { it.selected?.site?.id == "further" && it.routeToSelected != null }
 
         viewModel.onSheetClosed()
         viewModel.onSheetOpened()
 
-        assertEquals(null, viewModel.awaitOpen { it.selected != null }.routeToSelected)
+        val reopened = viewModel.awaitOpen { it.routeToSelected != null }
+        assertEquals(here to reopened.selected!!.site.position, routes.plainRoutes.last())
+        assertTrue(reopened.selected.site.id != "further")
     }
 
     @Test

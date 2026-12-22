@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -76,7 +77,7 @@ class ChargeNowViewModel(
 
     // Subscribed only while open, so a reopened sheet never shows the last opening's result.
     val uiState: StateFlow<ChargeNowSheetUiState> = open.flatMapLatest { open ->
-        if (open) combine(content(), selectedSiteId, routeToSelected, ChargeNowSheetUiState::Open) else flowOf(ChargeNowSheetUiState.Closed)
+        if (open) combine(content().onEach(::routeToNearest), selectedSiteId, routeToSelected, ChargeNowSheetUiState::Open) else flowOf(ChargeNowSheetUiState.Closed)
     }.stateIn(viewModelScope, WhileUiSubscribed, ChargeNowSheetUiState.Closed)
 
     private fun content(): Flow<ChargeNowUiState> = combine(
@@ -117,16 +118,26 @@ class ChargeNowViewModel(
         if (siteId == selectedSiteId.value) return
         selectedSiteId.value = siteId
         forgetRoute()
-        val from = openedAt ?: return
         val result = (uiState.value as? ChargeNowSheetUiState.Open)?.result ?: return
-        val charger = result.rankOf(siteId)?.let(result::atRank)?.site?.position ?: return
+        result.rankOf(siteId)?.let(result::atRank)?.let(::routeTo)
+    }
+
+    /** The nearest is the pick until the driver makes one, so its road is fetched unasked. */
+    private fun routeToNearest(content: ChargeNowUiState) {
+        if (selectedSiteId.value != null || routeJob != null) return
+        (content as? ChargeNowUiState.Ready)?.result?.atRank(1)?.let(::routeTo)
+    }
+
+    private fun routeTo(candidate: ChargeNowCandidate) {
+        val from = openedAt ?: return
         routeJob = viewModelScope.launch {
-            routeToSelected.value = routeToCharger(RouteToChargerInteractor.Params(from, charger)).getOrNull()
+            routeToSelected.value = routeToCharger(RouteToChargerInteractor.Params(from, candidate.site.position)).getOrNull()
         }
     }
 
     private fun forgetRoute() {
         routeJob?.cancel()
+        routeJob = null
         routeToSelected.value = null
     }
 }
