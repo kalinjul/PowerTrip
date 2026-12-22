@@ -200,6 +200,8 @@ fun PhoneApp(librariesRes: Int) {
             onOpenStop = { stop -> homeViewModel.onSiteSelected(stop.site) },
             onStartNavigation = tripViewModel::start,
             floatingControlsHeight = floatingControlsHeight,
+            onEditStart = searchViewModel::onStartSearchOpened,
+            suspended = searchUi.expanded,
             viewModel = tripViewModel,
         ) { peek ->
             ChargeNowSheetScaffold(
@@ -249,6 +251,7 @@ fun PhoneApp(librariesRes: Int) {
                     },
                     // No vehicle? Planning reports it as an event.
                     onPick = tripViewModel::plan,
+                    onPickStart = tripViewModel::onStartPicked,
                     // Only takes the committed route off the map; the trip stays under way.
                     onClearTrip = if (activeRouteOnMap != null) activeRouteViewModel::onMapHidden else tripViewModel::clear,
                     // Navigating to one of the plan's stops starts the trip; any other charger is driven to first.
