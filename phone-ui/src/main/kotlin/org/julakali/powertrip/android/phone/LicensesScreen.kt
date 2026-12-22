@@ -63,6 +63,7 @@ import org.julakali.powertrip.shared.resources.Res
 import org.julakali.powertrip.shared.resources.about_data_sources_failed
 import org.julakali.powertrip.shared.resources.about_data_sources_open_dataset
 import org.julakali.powertrip.shared.resources.about_data_sources_retry
+import org.julakali.powertrip.shared.resources.about_dataset_map
 import org.julakali.powertrip.shared.resources.about_dataset_other
 import org.julakali.powertrip.shared.resources.about_dataset_places
 import org.julakali.powertrip.shared.resources.about_dataset_routing
@@ -191,10 +192,11 @@ private fun LazyListScope.dataSourceItems(state: DataSourcesState, onRetry: () -
             }
         }
 
-        is DataSourcesState.Loaded -> items(state.sources, key = { "data-source:${it.id}" }) { source ->
-            DataSourceRow(source)
-        }
+        is DataSourcesState.Loaded -> Unit
     }
+    // The map's credits don't wait for the backend.
+    val sources = (state as? DataSourcesState.Loaded)?.sources.orEmpty().withMapCredits()
+    items(sources, key = { "data-source:${it.id}" }) { source -> DataSourceRow(source) }
 }
 
 /** A source's name, linked to its page, then one line per dataset with its licence. */
@@ -249,5 +251,6 @@ private val DatasetKind.label: StringResource
         DatasetKind.ROUTING -> Res.string.about_dataset_routing
         DatasetKind.PLACES -> Res.string.about_dataset_places
         DatasetKind.WEATHER -> Res.string.about_dataset_weather
+        DatasetKind.MAP -> Res.string.about_dataset_map
         DatasetKind.OTHER -> Res.string.about_dataset_other
     }
