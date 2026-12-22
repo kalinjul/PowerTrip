@@ -9,6 +9,9 @@ import org.julakali.powertrip.shared.domain.usecases.CommitTripInteractor
 import org.koin.core.context.GlobalContext
 import org.julakali.powertrip.android.phone.LocalMapRendering
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.onFirst
 import kotlinx.coroutines.flow.first
@@ -247,6 +250,8 @@ class PhoneAppFlowTest {
         assertNull(harness.trips.state.value.committed)
     }
 
+    private fun opens(label: String) = SemanticsMatcher("a tap: $label") { it.config.getOrNull(SemanticsActions.OnClick)?.label == label }
+
     @Test
     fun `start turns the map into the drive`() {
         launch()
@@ -257,9 +262,9 @@ class PhoneAppFlowTest {
         compose.onNodeWithText(compose.string(Res.string.nav_start)).performClick()
 
         // No page opens: the map stays, its search bar and pills make way.
-        compose.waitUntil(5_000) { compose.onAllNodesWithContentDescription(stops).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(5_000) { compose.onAllNodes(opens(stops)).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText(searchHint()).assertDoesNotExist()
-        compose.onNodeWithText(chargeNowPill()).assertDoesNotExist()
+        compose.onNodeWithText(compose.string(Res.string.home_pill_active_route)).assertDoesNotExist()
         assertNotNull(harness.trips.state.value.committed)
     }
 
@@ -271,9 +276,9 @@ class PhoneAppFlowTest {
         searchAndPick()
         waitForTrip()
         compose.onNodeWithText(compose.string(Res.string.nav_start)).performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithContentDescription(stops).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(5_000) { compose.onAllNodes(opens(stops)).fetchSemanticsNodes().isNotEmpty() }
 
-        compose.onNodeWithContentDescription(stops).performClick()
+        compose.onNode(opens(stops)).performClick()
 
         waitForText(end)
         compose.onNodeWithText(compose.string(Res.string.nav_start)).assertDoesNotExist()
@@ -281,7 +286,7 @@ class PhoneAppFlowTest {
         // Back returns to the drive, not to browsing.
         pressBack()
         waitForTextGone(end)
-        compose.onNodeWithContentDescription(stops).assertIsDisplayed()
+        compose.onNode(opens(stops)).assertIsDisplayed()
     }
 
     @Test
@@ -292,14 +297,14 @@ class PhoneAppFlowTest {
         searchAndPick()
         waitForTrip()
         compose.onNodeWithText(compose.string(Res.string.nav_start)).performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithContentDescription(stops).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithContentDescription(stops).performClick()
+        compose.waitUntil(5_000) { compose.onAllNodes(opens(stops)).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(opens(stops)).performClick()
         waitForText(end)
 
         compose.onNodeWithText(end).performClick()
 
         waitForText(searchHint())
-        compose.onNodeWithContentDescription(stops).assertDoesNotExist()
+        compose.onNode(opens(stops)).assertDoesNotExist()
         assertNull(harness.trips.state.value.committed)
     }
 
@@ -311,15 +316,15 @@ class PhoneAppFlowTest {
         searchAndPick()
         waitForTrip()
         compose.onNodeWithText(compose.string(Res.string.nav_start)).performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithContentDescription(stops).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithContentDescription(stops).performClick()
+        compose.waitUntil(5_000) { compose.onAllNodes(opens(stops)).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(opens(stops)).performClick()
         waitForText(end)
         compose.onNodeWithText(end).performClick()
         waitForText(compose.string(Res.string.active_route_undo))
 
         compose.onNodeWithText(compose.string(Res.string.active_route_undo)).performClick()
 
-        compose.waitUntil(5_000) { compose.onAllNodesWithContentDescription(stops).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(5_000) { compose.onAllNodes(opens(stops)).fetchSemanticsNodes().isNotEmpty() }
         assertNotNull(harness.trips.state.value.committed)
     }
 
@@ -421,7 +426,7 @@ class PhoneAppFlowTest {
         compose.onNodeWithText(compose.string(Res.string.phone_detail_navigate)).performClick()
 
         val stops = compose.string(Res.string.nav_stops)
-        compose.waitUntil(5_000) { compose.onAllNodesWithContentDescription(stops).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(5_000) { compose.onAllNodes(opens(stops)).fetchSemanticsNodes().isNotEmpty() }
         assertNotNull(harness.trips.state.value.committed)
         assertNull(Shadows.shadowOf(compose.activity).nextStartedActivity)
     }

@@ -57,7 +57,8 @@ import java.time.Instant
 import com.stadiamaps.ferrostar.maplibreui.runtime.NavigationCameraMode
 import com.stadiamaps.ferrostar.maplibreui.runtime.NavigationMapState
 import com.stadiamaps.ferrostar.maplibreui.runtime.rememberNavigationMapState
-import com.stadiamaps.ferrostar.maplibreui.views.DynamicallyOrientingNavigationView
+import com.stadiamaps.ferrostar.core.BoundingBox as RouteBounds
+import org.maplibre.compose.camera.CameraMoveReason
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.maplibre.compose.camera.CameraPosition
 import org.maplibre.compose.camera.CameraState
@@ -145,6 +146,17 @@ class HomeCamera internal constructor(internal val map: NavigationMapState) {
     internal var covered by mutableStateOf(PaddingValues(0.dp))
 
     val bearing: Double get() = state.position.bearing
+
+    /** What the drive's cards cover; the whole route is fitted into the rest. */
+    internal val guidanceInsets = mutableStateOf(PaddingValues(0.dp))
+
+    val following: Boolean get() = map.isTrackingUser
+
+    val showsWholeRoute: Boolean get() = map.cameraMode == NavigationCameraMode.OVERVIEW
+
+    fun follow() = map.recenter(isNavigating = true)
+
+    fun showWholeRoute(route: RouteBounds) = map.showRouteOverview(route, guidanceInsets.value)
 
     suspend fun flyTo(target: LatLon, zoom: Double) {
         state.animateTo(state.position.copy(target = target.toPosition(), zoom = zoom, padding = covered))
@@ -279,32 +291,36 @@ fun HomeMap(
     val routeLine = navigationRouteLine()
     val currentDriveBar by rememberUpdatedState(driveBar)
     val components = remember { navigationComponents { onEnd, modifier -> currentDriveBar(onEnd, modifier) } }
-    NavigationButtonColors {
-        DynamicallyOrientingNavigationView(
-            modifier = modifier.onSizeChanged { mapSize = it },
-            baseStyle = mapStyle(),
-            navigationMapState = camera.map,
-            viewModel = located,
-            locationPuckStyle = puckStyle,
-            theme = PowerTripNavigationTheme,
-            config = NAVIGATION_CONTROLS,
-            views = components,
-            routeOverlayBuilder = routeLine,
-            // The compass and scale bar would sit under the search bar; ours replace them.
-            mapOptions = MapOptions(ornamentOptions = OrnamentOptions(isCompassEnabled = false, isScaleBarEnabled = false)),
-            // Above the trip sheet while browsing; during a drive Ferrostar clears its own cards.
-            ornamentPadding = if (guiding) null else PaddingValues(bottom = bottomInset),
-            onTapExit = onEndDriving,
-        ) {
-            FlatBuildings()
-            if (route != null) RouteLayers(route, images, onStopTapped)
-            if (chargeNow != null && showsCandidates) {
-                // Not during guidance: Ferrostar draws the road it follows.
-                if (!guiding) chargeNow.routeToSelected?.let { RoadToCharger(it.points) }
-                ChargeNowMarkers(chargeNow, images, onCandidateTapped, onCandidateOpened)
-            } else {
-                ChargerLayers(chargers, images, onChargerTapped)
-            }
+    // Ferrostar only lets go of following on a gesture; a moved overview is none any more either.
+    LaunchedEffect(camera) {
+        snapshotFlow { cameraState.moveReason }.collect { reason ->
+            if (reason == CameraMoveReason.GESTURE && camera.showsWholeRoute) camera.map.cameraMode = NavigationCameraMode.FREE
+        }
+    }
+    NavigationView(
+        modifier = modifier.onSizeChanged { mapSize = it },
+        baseStyle = mapStyle(),
+        navigationMapState = camera.map,
+        viewModel = located,
+        locationPuckStyle = puckStyle,
+        theme = PowerTripNavigationTheme,
+        views = components,
+        mapViewInsets = camera.guidanceInsets,
+        routeOverlayBuilder = routeLine,
+        // The compass and scale bar would sit under the search bar; ours replace them.
+        mapOptions = MapOptions(ornamentOptions = OrnamentOptions(isCompassEnabled = false, isScaleBarEnabled = false)),
+        // Above the trip sheet while browsing; during a drive Ferrostar clears its own cards.
+        ornamentPadding = if (guiding) null else PaddingValues(bottom = bottomInset),
+        onTapExit = onEndDriving,
+    ) { _ ->
+        FlatBuildings()
+        if (route != null) RouteLayers(route, images, onStopTapped)
+        if (chargeNow != null && showsCandidates) {
+            // Not during guidance: Ferrostar draws the road it follows.
+            if (!guiding) chargeNow.routeToSelected?.let { RoadToCharger(it.points) }
+            ChargeNowMarkers(chargeNow, images, onCandidateTapped, onCandidateOpened)
+        } else {
+            ChargerLayers(chargers, images, onChargerTapped)
         }
     }
 }

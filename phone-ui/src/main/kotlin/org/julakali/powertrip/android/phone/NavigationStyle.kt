@@ -37,7 +37,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.stadiamaps.ferrostar.composeui.config.NavigationViewComponentBuilder
-import com.stadiamaps.ferrostar.composeui.config.VisualNavigationViewConfig
 import com.stadiamaps.ferrostar.composeui.config.withProgressView
 import com.stadiamaps.ferrostar.composeui.theme.DefaultNavigationUITheme
 import com.stadiamaps.ferrostar.composeui.theme.InstructionRowTheme
@@ -52,6 +51,9 @@ import org.julakali.powertrip.android.phone.theme.tabular
 import org.julakali.powertrip.shared.resources.Res
 import org.julakali.powertrip.shared.resources.active_route_end
 import org.julakali.powertrip.shared.resources.nav_then_to
+import org.julakali.powertrip.shared.resources.nav_stops
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
 
 /** Ferrostar's cards in the app's colours: card surfaces, the brand purple for what marks the way. */
 internal object PowerTripNavigationTheme : NavigationUITheme by DefaultNavigationUITheme {
@@ -80,21 +82,6 @@ internal object PowerTripNavigationTheme : NavigationUITheme by DefaultNavigatio
 
     override val buttonSize: DpSize
         @Composable get() = DpSize(48.dp, 48.dp)
-}
-
-/** No zoom buttons: the map pinches. */
-internal val NAVIGATION_CONTROLS = VisualNavigationViewConfig(showMute = true, showRecenter = true)
-
-/** Ferrostar's round buttons take the floating button's colours; these make them the home map's buttons. */
-@Composable
-internal fun NavigationButtonColors(content: @Composable () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    MaterialTheme(
-        colorScheme = colors.copy(primaryContainer = colors.surface, onPrimaryContainer = colors.onSurface),
-        typography = MaterialTheme.typography,
-        shapes = MaterialTheme.shapes,
-        content = content,
-    )
 }
 
 @Composable
@@ -190,12 +177,13 @@ fun DriveBar(
             }
         }
     }
+    val showStops = stringResource(Res.string.nav_stops)
     Surface(
         onClick = onShowStops,
         shape = CircleShape,
         color = MaterialTheme.colorScheme.surface,
         shadowElevation = 6.dp,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().semantics { onClick(label = showStops, action = null) },
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,

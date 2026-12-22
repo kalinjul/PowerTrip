@@ -20,7 +20,7 @@ import org.julakali.powertrip.shared.ui.StopReached
 private fun Screen(state: NavigationSessionState) {
     PreviewScaffold {
         Box(Modifier.width(400.dp).height(640.dp)) {
-            DrivingOverlay(state, onRetry = {}, onShowStops = {})
+            DrivingOverlay(state, onRetry = {}, onShowStops = {}, canRecenter = true, canShowRoute = true, muted = false)
         }
     }
 }

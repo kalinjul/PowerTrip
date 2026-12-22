@@ -90,6 +90,7 @@ import org.julakali.powertrip.shared.ui.SearchRow
 import org.julakali.powertrip.shared.ui.SearchUiState
 import org.julakali.powertrip.shared.ui.SearchViewModel
 import com.stadiamaps.ferrostar.core.NavigationViewModel
+import com.stadiamaps.ferrostar.core.boundingBox
 import com.stadiamaps.ferrostar.composeui.runtime.KeepScreenOnDisposableEffect
 import org.koin.androidx.compose.koinViewModel
 import org.julakali.powertrip.shared.resources.active_route_end
@@ -293,28 +294,34 @@ fun HomeScreen(
     val camera = rememberHomeCamera(uiState.position)
     val scope = rememberCoroutineScope()
 
+    val driveBar: @Composable (onEnd: () -> Unit, barModifier: Modifier) -> Unit = { onEnd, barModifier ->
+        val next = drivingTo?.arrivals?.firstOrNull()
+        val barDensity = LocalDensity.current
+        DisposableEffect(Unit) { onDispose { onFloatingControlsHeight(0.dp) } }
+        DriveBar(
+            next, next?.minutesFromStart?.let { drivingTo.clockAfter(it) }, onShowStops = { if (activeRouteEnabled) onShowStops() }, onEnd = onEnd,
+            // A snackbar goes above the bar, not over it.
+            modifier = barModifier.onGloballyPositioned { bar ->
+                val screenHeight = bar.findRootCoordinates().size.height
+                onFloatingControlsHeight(with(barDensity) { (screenHeight - bar.boundsInRoot().top).toDp() })
+            },
+            endLabel = if (chargerFirst) Res.string.nav_drop_charger else Res.string.active_route_end,
+            tripBehindTo = drivingTo?.destinationName.takeIf { chargerFirst },
+        )
+    }
+
     Box(modifier = modifier) {
         if (navigation == null || LocalInspectionMode.current || !LocalMapRendering.current) {
-            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainer))
+            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainer)) {
+                if (homeMode == HomeMode.DRIVING && atStop == null) {
+                    driveBar(onEndDriving, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
+                }
+            }
         } else {
             HomeMap(
                 navigation = navigation,
                 onEndDriving = onEndDriving,
-                driveBar = { onEnd, barModifier ->
-                    val next = drivingTo?.arrivals?.firstOrNull()
-                    val barDensity = LocalDensity.current
-                    DisposableEffect(Unit) { onDispose { onFloatingControlsHeight(0.dp) } }
-                    DriveBar(
-                        next, next?.minutesFromStart?.let { drivingTo.clockAfter(it) }, onShowStops = { if (activeRouteEnabled) onShowStops() }, onEnd = onEnd,
-                        // A snackbar goes above the bar, not over it.
-                        modifier = barModifier.onGloballyPositioned { bar ->
-                            val screenHeight = bar.findRootCoordinates().size.height
-                            onFloatingControlsHeight(with(barDensity) { (screenHeight - bar.boundsInRoot().top).toDp() })
-                        },
-                        endLabel = if (chargerFirst) Res.string.nav_drop_charger else Res.string.active_route_end,
-                        tripBehindTo = drivingTo?.destinationName.takeIf { chargerFirst },
-                    )
-                },
+                driveBar = driveBar,
                 position = uiState.position,
                 // The route replaces the browsing markers.
                 chargers = if (homeMode == HomeMode.TRIP || homeMode == HomeMode.ACTIVE_ROUTE) emptyList() else uiState.chargers,
@@ -334,7 +341,8 @@ fun HomeScreen(
         // A mode that is on tints the screen's edges, so it can't stay on unnoticed.
         ModeGlow(uiState.mode)
         if (homeMode == HomeMode.DRIVING) {
-            // Ferrostar's cards own the screen's edges; only the stops and the route's state are ours.
+            val guidance = navigation?.navigationUiState?.collectAsStateWithLifecycle()?.value
+            val routeBounds = guidance?.routeGeometry?.boundingBox().takeIf { guidance?.isNavigating() == true }
             DrivingOverlay(
                 // Resting at a stop is no route gone missing.
                 sessionState = if (atStop != null) NavigationSessionState.Idle else sessionState,
@@ -345,6 +353,12 @@ fun HomeScreen(
                 onContinue = onContinueDriving,
                 onEnd = onEndDriving,
                 onChargeNow = onChargeNow,
+                canRecenter = routeBounds != null && !camera.following,
+                onRecenter = camera::follow,
+                canShowRoute = routeBounds != null && !camera.showsWholeRoute,
+                onShowRoute = { routeBounds?.let(camera::showWholeRoute) },
+                muted = guidance?.isMuted,
+                onToggleMute = { navigation?.toggleMute() },
             )
             return@Box
         }

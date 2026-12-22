@@ -29,7 +29,12 @@ import org.julakali.powertrip.shared.resources.nav_no_position
 import org.julakali.powertrip.shared.resources.nav_no_route
 import org.julakali.powertrip.shared.resources.nav_reroute_failed
 import org.julakali.powertrip.shared.resources.nav_retry
-import org.julakali.powertrip.shared.resources.nav_stops
+import org.julakali.powertrip.shared.resources.map_my_location
+import org.julakali.powertrip.shared.resources.nav_mute
+import org.julakali.powertrip.shared.resources.nav_show_route
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -53,13 +58,43 @@ class DrivingOverlayTest {
         }
     }
 
-    private fun stopsHandle() = compose.onNodeWithContentDescription(compose.string(Res.string.nav_stops))
+    @Test
+    fun `a tap on the stop's card asks for the stops`() {
+        compose.setThemedContent {
+            Box(Modifier.fillMaxSize()) {
+                DrivingOverlay(NavigationSessionState.Idle, onRetry = {}, onShowStops = { shownStops++ }, atStop = reached, chargingUntil = "14:52")
+            }
+        }
+        compose.onNodeWithText("EnBW").performClick()
+        assertEquals(1, shownStops)
+    }
 
     @Test
-    fun `the tab at the edge asks for the stops`() {
-        screen()
-        stopsHandle().performClick()
-        assertEquals(1, shownStops)
+    fun `the camera's buttons show only what would change the view, mute stays`() {
+        var following by mutableStateOf(true)
+        var recentered = 0
+        compose.setThemedContent {
+            Box(Modifier.fillMaxSize()) {
+                DrivingOverlay(
+                    NavigationSessionState.Navigating(),
+                    onRetry = {},
+                    onShowStops = {},
+                    canRecenter = !following,
+                    onRecenter = { recentered++ },
+                    canShowRoute = true,
+                    muted = false,
+                )
+            }
+        }
+        val recenter = compose.string(Res.string.map_my_location)
+        compose.onNodeWithContentDescription(recenter).assertDoesNotExist()
+        compose.onNodeWithContentDescription(compose.string(Res.string.nav_show_route)).assertIsDisplayed()
+        compose.onNodeWithContentDescription(compose.string(Res.string.nav_mute)).assertIsDisplayed()
+
+        following = false
+        compose.onNodeWithContentDescription(recenter).performClick()
+        assertEquals(1, recentered)
+        compose.onNodeWithContentDescription(compose.string(Res.string.nav_mute)).assertIsDisplayed()
     }
 
     private val nextStop = NavigationArrival(stopIndex = 1, name = "EnBW", place = "Barsbüttel", minutesFromStart = 4.0, socPercent = 39.4)
@@ -150,7 +185,7 @@ class DrivingOverlayTest {
                 DrivingOverlay(NavigationSessionState.Navigating(), onRetry = {}, onShowStops = {}, onChargeNow = { asked++ })
             }
         }
-        compose.onNodeWithContentDescription(compose.string(Res.string.home_pill_charge_now)).performClick()
+        compose.onNodeWithText(compose.string(Res.string.home_pill_charge_now)).performClick()
         assertEquals(1, asked)
     }
 

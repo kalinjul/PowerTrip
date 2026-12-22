@@ -389,4 +389,7 @@
     <string name="nav_drop_charger">Ladestation entfernen</string>
     <string name="nav_charger_dropped">Ladestation entfernt, zurück auf der Route</string>
     <string name="nav_then_to">Danach weiter nach %1$s</string>
+    <string name="nav_show_route">Ganze Route zeigen</string>
+    <string name="nav_mute">Ansagen stummschalten</string>
+    <string name="nav_unmute">Ansagen einschalten</string>
 </resources>
