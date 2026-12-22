@@ -238,7 +238,7 @@ class ChargeNowViewModelTest {
         viewModel.onSheetClosed()
         viewModel.onSheetOpened()
 
-        val reopened = viewModel.awaitOpen { it.routeToSelected != null }
+        val reopened = viewModel.awaitOpen { it.selectedSiteId == null && it.routeToSelected != null }
         assertEquals(here to reopened.selected!!.site.position, routes.plainRoutes.last())
         assertTrue(reopened.selected.site.id != "further")
     }
