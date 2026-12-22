@@ -10,9 +10,10 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import org.julakali.powertrip.android.phone.DrivingOverlay
-import org.julakali.powertrip.android.phone.EndDrive
+import org.julakali.powertrip.android.phone.DriveBar
 import org.julakali.powertrip.android.phone.NavigationSessionState
 import org.julakali.powertrip.shared.resources.Res
+import org.julakali.powertrip.shared.ui.NavigationArrival
 import org.julakali.powertrip.shared.resources.active_route_end
 import org.julakali.powertrip.shared.resources.nav_dismiss
 import org.julakali.powertrip.shared.resources.nav_finding_route
@@ -53,12 +54,26 @@ class DrivingOverlayTest {
         assertEquals(1, shownStops)
     }
 
+    private val nextStop = NavigationArrival(stopIndex = 1, name = "EnBW", place = "Barsbüttel", minutesFromStart = 4.0, socPercent = 39.4)
+
     @Test
-    fun `the pill under the map ends the drive`() {
+    fun `the bar under the map says which stop comes next, when, and with how much battery`() {
+        compose.setThemedContent { DriveBar(nextStop, arrivalTime = "10:47", onShowStops = {}, onEnd = {}) }
+        compose.onNodeWithText("EnBW").assertIsDisplayed()
+        compose.onNodeWithText("Barsbüttel").assertIsDisplayed()
+        compose.onNodeWithText("10:47").assertIsDisplayed()
+        compose.onNodeWithText("39%").assertIsDisplayed()
+    }
+
+    @Test
+    fun `the bar's button ends the drive and the bar itself opens the stops`() {
         var ended = 0
-        compose.setThemedContent { EndDrive(onEnd = { ended++ }) }
-        compose.onNodeWithText(compose.string(Res.string.active_route_end)).performClick()
-        assertEquals(1, ended)
+        var opened = 0
+        compose.setThemedContent { DriveBar(nextStop, arrivalTime = "10:47", onShowStops = { opened++ }, onEnd = { ended++ }) }
+        compose.onNodeWithContentDescription(compose.string(Res.string.active_route_end)).performClick()
+        assertEquals(1 to 0, ended to opened)
+        compose.onNodeWithText("EnBW").performClick()
+        assertEquals(1 to 1, ended to opened)
     }
 
     @Test

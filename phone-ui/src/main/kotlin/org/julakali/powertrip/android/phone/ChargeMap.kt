@@ -193,8 +193,10 @@ fun HomeMap(
     bottomInset: Dp,
     camera: HomeCamera,
     navigation: NavigationViewModel,
-    /** Ferrostar's own end button. */
+    /** The end button of [driveBar]. */
     onEndDriving: () -> Unit,
+    /** Sits under the map during a drive; told how many of the drive's waypoints are still ahead. */
+    driveBar: @Composable (waypointsLeft: Int, onEnd: () -> Unit, modifier: Modifier) -> Unit,
     onViewportChanged: (BoundingBox?) -> Unit,
     onChargerTapped: (MapCharger) -> Unit,
     /** A numbered route marker, by its 1-based index. */
@@ -275,7 +277,8 @@ fun HomeMap(
     // following camera only while it navigates.
     val puckStyle = navigationPuckStyle()
     val routeLine = navigationRouteLine()
-    val components = remember { navigationComponents() }
+    val currentDriveBar by rememberUpdatedState(driveBar)
+    val components = remember { navigationComponents { left, onEnd, modifier -> currentDriveBar(left, onEnd, modifier) } }
     NavigationButtonColors {
         DynamicallyOrientingNavigationView(
             modifier = modifier.onSizeChanged { mapSize = it },

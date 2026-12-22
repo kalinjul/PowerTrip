@@ -12,7 +12,23 @@ import org.julakali.powertrip.shared.domain.LatLon
 import org.julakali.powertrip.shared.domain.TripRepository
 
 /** Where turn-by-turn navigation drives: the charging stops in order, then the destination. */
-data class NavigationTarget(val waypoints: List<LatLon>, val destinationName: String)
+data class NavigationTarget(
+    val waypoints: List<LatLon>,
+    val destinationName: String,
+    /** What the plan says about reaching each of [waypoints]. */
+    val arrivals: List<NavigationArrival>,
+    val departedAtEpochMillis: Long,
+)
+
+data class NavigationArrival(
+    /** The charging stop's number; `null` for the destination. */
+    val stopIndex: Int?,
+    val name: String,
+    /** The stop's town, where the site store still knows it. */
+    val place: String?,
+    val minutesFromStart: Double,
+    val socPercent: Double,
+)
 
 data class TripNavigationUiState(
     /** `null` without a committed trip: nothing to navigate. */
@@ -52,6 +68,16 @@ private fun CommittedTrip?.toUiState(started: Boolean): TripNavigationUiState {
         NavigationTarget(
             waypoints = plan.stops.map { it.site.position } + plan.destination.position,
             destinationName = plan.destination.name,
+            arrivals = plan.stops.mapIndexed { i, stop ->
+                NavigationArrival(
+                    stopIndex = i + 1,
+                    name = stop.site.operator ?: stop.site.name,
+                    place = stop.site.address?.town,
+                    minutesFromStart = stop.arrivalMinutesFromStart,
+                    socPercent = stop.arrivalSocPercent,
+                )
+            } + NavigationArrival(null, plan.destination.name, null, plan.totalMinutes, plan.arrivalSocPercent),
+            departedAtEpochMillis = committedAtEpochMillis,
         )
     }
     return TripNavigationUiState(target = target, driving = started && target != null)

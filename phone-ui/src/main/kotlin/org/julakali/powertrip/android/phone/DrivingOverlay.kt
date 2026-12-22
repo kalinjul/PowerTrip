@@ -111,7 +111,7 @@ private fun OutdatedRouteNotice(rerouting: Boolean, onRetry: () -> Unit, modifie
                 Icon(Icons.Filled.Close, contentDescription = stringResource(Res.string.nav_dismiss))
             }
         },
-        // Above Ferrostar's trip progress at the bottom.
+        // Above the drive's bar at the bottom.
         modifier = modifier.navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 112.dp),
     ) {
         Text(stringResource(Res.string.nav_reroute_failed))

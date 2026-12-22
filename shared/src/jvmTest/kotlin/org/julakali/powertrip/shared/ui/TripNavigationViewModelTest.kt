@@ -69,6 +69,23 @@ class TripNavigationViewModelTest {
     }
 
     @Test
+    fun `every waypoint comes with when the driver gets there and with how much battery`() = runBlocking {
+        commit(plan(stop("a", kassel, 300.0), stop("b", wuerzburg, 500.0)))
+
+        val target = viewModel().uiState.await { it.target != null }.target!!
+
+        assertEquals(
+            listOf(
+                NavigationArrival(stopIndex = 1, name = "a", place = null, minutesFromStart = 280.0, socPercent = 15.0),
+                NavigationArrival(stopIndex = 2, name = "b", place = null, minutesFromStart = 480.0, socPercent = 15.0),
+                NavigationArrival(stopIndex = null, name = "München", place = null, minutesFromStart = 510.0, socPercent = 30.0),
+            ),
+            target.arrivals,
+        )
+        assertEquals(1L, target.departedAtEpochMillis)
+    }
+
+    @Test
     fun `the committed trip is driven through its stops in order and ends at the destination`() = runBlocking {
         commit(plan(stop("a", kassel, 300.0), stop("b", wuerzburg, 500.0)))
 

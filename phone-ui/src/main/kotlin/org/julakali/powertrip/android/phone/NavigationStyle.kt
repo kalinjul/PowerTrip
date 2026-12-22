@@ -1,6 +1,25 @@
 package org.julakali.powertrip.android.phone
 
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.filled.Place
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.remember
+import androidx.compose.ui.text.style.TextOverflow
+import com.stadiamaps.ferrostar.composeui.config.withInstructionsView
+import com.stadiamaps.ferrostar.composeui.views.components.InstructionsView
+import com.stadiamaps.ferrostar.ui.formatters.DistanceMeasurementSystem
+import com.stadiamaps.ferrostar.ui.formatters.LocalizedDistanceFormatter
+import org.julakali.powertrip.android.phone.components.RankBadge
+import org.julakali.powertrip.shared.ui.NavigationArrival
+import uniffi.ferrostar.TripState
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -10,7 +29,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -87,19 +105,85 @@ internal fun navigationRouteLine(): RouteOverlayBuilder {
     )
 }
 
-/** Ferrostar's bar of arrival time and distance knows nothing of the charging stops, so only ending the drive is left of it. */
-internal fun navigationComponents() = NavigationViewComponentBuilder.Default(PowerTripNavigationTheme)
-    .withProgressView { modifier, _, onTapExit -> if (onTapExit != null) EndDrive(onTapExit, modifier) }
+/**
+ * Ferrostar's cards with two of ours' ways: distances in kilometres like the rest of the app,
+ * and [driveBar] where its arrival bar was, whose times know nothing of the charging stops.
+ */
+internal fun navigationComponents(
+    driveBar: @Composable (waypointsLeft: Int, onEnd: () -> Unit, modifier: Modifier) -> Unit,
+) = NavigationViewComponentBuilder.Default(PowerTripNavigationTheme)
+    .withInstructionsView { modifier, state ->
+        state.visualInstruction?.let { instructions ->
+            InstructionsView(
+                instructions = instructions,
+                distanceToNextManeuver = state.progress?.distanceToNextManeuver,
+                modifier = modifier,
+                distanceFormatter = remember { LocalizedDistanceFormatter(distanceMeasurementSystemOverride = DistanceMeasurementSystem.SI) },
+                theme = PowerTripNavigationTheme.instructionRowTheme,
+                remainingSteps = state.remainingSteps,
+            )
+        }
+    }
+    .withProgressView { modifier, state, onTapExit ->
+        val left = (state.tripState as? TripState.Navigating)?.remainingWaypoints?.size
+        if (left != null && onTapExit != null) driveBar(left, onTapExit, modifier)
+    }
 
+/** The next thing the driver reaches, as planned: which stop, when, and with how much battery. */
 @Composable
-fun EndDrive(onEnd: () -> Unit, modifier: Modifier = Modifier) {
-    Box(contentAlignment = Alignment.Center, modifier = modifier.fillMaxWidth().padding(bottom = 8.dp)) {
-        HomePill(
-            text = stringResource(Res.string.active_route_end),
-            icon = rememberVectorPainter(Icons.Filled.Close),
-            containerColor = MaterialTheme.colorScheme.surface,
-            contentColor = MaterialTheme.colorScheme.error,
-            onClick = onEnd,
-        )
+fun DriveBar(
+    next: NavigationArrival?,
+    /** [next]'s planned arrival on the clock. */
+    arrivalTime: String?,
+    onShowStops: () -> Unit,
+    onEnd: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        onClick = onShowStops,
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surface,
+        shadowElevation = 6.dp,
+        modifier = modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+        ) {
+            if (next != null) {
+                val index = next.stopIndex
+                if (index != null) {
+                    RankBadge(index, MaterialTheme.colorScheme.primary, textColor = MaterialTheme.colorScheme.onPrimary)
+                } else {
+                    Icon(Icons.Filled.Place, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
+                }
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                if (next != null) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(next.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                        next.place?.let {
+                            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        arrivalTime?.let { Text(it, style = MaterialTheme.typography.labelLarge.tabular, maxLines = 1) }
+                        BatteryIcon(next.socPercent)
+                        LevelText(next.socPercent)
+                    }
+                }
+            }
+            FilledIconButton(
+                onClick = onEnd,
+                colors = IconButtonDefaults.filledIconButtonColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    contentColor = MaterialTheme.colorScheme.error,
+                ),
+                modifier = Modifier.size(48.dp),
+            ) {
+                Icon(Icons.Filled.Close, contentDescription = stringResource(Res.string.active_route_end))
+            }
+        }
     }
 }

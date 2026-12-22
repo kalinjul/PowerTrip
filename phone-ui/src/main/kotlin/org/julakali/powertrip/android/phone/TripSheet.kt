@@ -593,7 +593,7 @@ private fun ClockText(time: String) {
 }
 
 @Composable
-private fun LevelText(percent: Double) {
+internal fun LevelText(percent: Double) {
     Text(stringResource(Res.string.garage_percent, percent.roundToInt()), style = MaterialTheme.typography.labelMedium.tabular, maxLines = 1)
 }
 
@@ -610,7 +610,7 @@ private fun EditPen(description: String?) {
 
 /** A horizontal battery, filled to [percent]. */
 @Composable
-private fun BatteryIcon(percent: Double) {
+internal fun BatteryIcon(percent: Double) {
     val color = MaterialTheme.colorScheme.onSurfaceVariant
     Canvas(Modifier.size(width = 20.dp, height = 11.dp)) {
         val stroke = 1.5.dp.toPx()

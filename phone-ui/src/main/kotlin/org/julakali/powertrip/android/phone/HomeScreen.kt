@@ -77,6 +77,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import org.julakali.powertrip.android.phone.R
 import org.julakali.powertrip.shared.domain.LatLon
+import org.julakali.powertrip.shared.ui.NavigationTarget
+import androidx.compose.ui.platform.LocalContext
+import java.time.Instant
+import java.time.ZoneId
 import org.julakali.powertrip.shared.domain.BoundingBox
 import org.julakali.powertrip.shared.domain.ChargeStop
 import org.julakali.powertrip.shared.domain.Destination
@@ -143,7 +147,7 @@ fun HomeRoute(
     onCandidateTapped: (ChargeNowCandidate) -> Unit,
     onCandidateOpened: (ChargeNowCandidate) -> Unit,
     /** Where the started drive goes, `null` while nothing is driven. */
-    drivingThrough: List<LatLon>?,
+    drivingTo: NavigationTarget?,
     onEndDriving: () -> Unit,
     /** The trip's stops, asked for during a drive. */
     onShowStops: () -> Unit,
@@ -164,6 +168,7 @@ fun HomeRoute(
     val sessionState = session?.sessionState?.collectAsStateWithLifecycle()?.value ?: NavigationSessionState.Idle
     if (session != null) {
         // A re-plan changes the waypoints, and the session takes the new route over.
+        val drivingThrough = drivingTo?.waypoints
         LaunchedEffect(session, drivingThrough) {
             if (drivingThrough != null) session.navigate(drivingThrough) else session.stopNavigation()
         }
@@ -173,7 +178,7 @@ fun HomeRoute(
     HomeScreen(
         uiState = uiState,
         search = searchUi,
-        driving = drivingThrough != null,
+        drivingTo = drivingTo,
         sessionState = sessionState,
         navigation = session,
         onRetryRoute = { session?.retry() },
@@ -252,7 +257,7 @@ fun HomeScreen(
     onCandidateTapped: (ChargeNowCandidate) -> Unit = {},
     onCandidateOpened: (ChargeNowCandidate) -> Unit = {},
     /** A drive is on: the search bar and the pills make way for turn-by-turn. */
-    driving: Boolean = false,
+    drivingTo: NavigationTarget? = null,
     sessionState: NavigationSessionState = NavigationSessionState.Idle,
     /** What the map navigates with; `null` where no map renders. */
     navigation: NavigationViewModel? = null,
@@ -261,7 +266,7 @@ fun HomeScreen(
     onShowStops: () -> Unit = {},
 ) {
     val homeMode = when {
-        driving -> HomeMode.DRIVING
+        drivingTo != null -> HomeMode.DRIVING
         search.expanded -> HomeMode.SEARCHING
         trip != null && activeRouteOnMap -> HomeMode.ACTIVE_ROUTE
         trip != null -> HomeMode.TRIP
@@ -278,6 +283,12 @@ fun HomeScreen(
             HomeMap(
                 navigation = navigation,
                 onEndDriving = onEndDriving,
+                driveBar = { waypointsLeft, onEnd, barModifier ->
+                    val next = drivingTo?.arrivals?.let { it.getOrNull(it.size - waypointsLeft) }
+                    val departure = drivingTo?.let { Instant.ofEpochMilli(it.departedAtEpochMillis).atZone(ZoneId.systemDefault()).toLocalTime() }
+                    val arrivalTime = if (next != null && departure != null) etaText(LocalContext.current, next.minutesFromStart, departure) else null
+                    DriveBar(next, arrivalTime, onShowStops = onShowStops, onEnd = onEnd, modifier = barModifier)
+                },
                 position = uiState.position,
                 // The route replaces the browsing markers.
                 chargers = if (homeMode == HomeMode.TRIP || homeMode == HomeMode.ACTIVE_ROUTE) emptyList() else uiState.chargers,

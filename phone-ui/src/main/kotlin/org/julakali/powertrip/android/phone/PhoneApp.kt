@@ -236,7 +236,7 @@ fun PhoneApp(librariesRes: Int) {
                     chargeNow = chargeNowOpen,
                     onCandidateTapped = { candidate -> chargeNowViewModel.onCandidateSelected(candidate.site.id) },
                     onCandidateOpened = ::openCandidate,
-                    drivingThrough = navigationUi.target?.waypoints?.takeIf { navigationUi.driving },
+                    drivingTo = navigationUi.target?.takeIf { navigationUi.driving },
                     onEndDriving = tripNavigationViewModel::stop,
                     onShowStops = { navigator.openFromRoot(ActiveRoute) },
                     // No scaffold padding: the map draws under the status bar.

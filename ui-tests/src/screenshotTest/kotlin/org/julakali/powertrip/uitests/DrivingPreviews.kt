@@ -10,8 +10,9 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.android.tools.screenshot.PreviewTest
 import org.julakali.powertrip.android.phone.DrivingOverlay
-import org.julakali.powertrip.android.phone.EndDrive
+import org.julakali.powertrip.android.phone.DriveBar
 import org.julakali.powertrip.android.phone.NavigationSessionState
+import org.julakali.powertrip.shared.ui.NavigationArrival
 
 @Composable
 private fun Screen(state: NavigationSessionState) {
@@ -52,8 +53,20 @@ fun NavigationRerouteFailedPreview() = Screen(NavigationSessionState.Navigating(
 @Composable
 fun NavigationReroutingPreview() = Screen(NavigationSessionState.Navigating(routeOutdated = true, rerouting = true))
 
-@PreviewTest
-@Preview(name = "navigation-end-light", locale = "de", showBackground = true)
-@Preview(name = "navigation-end-dark", locale = "de", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
-fun NavigationEndPreview() = PreviewScaffold { EndDrive(onEnd = {}, modifier = Modifier.width(400.dp)) }
+private fun Bar(next: NavigationArrival) {
+    PreviewScaffold { DriveBar(next, arrivalTime = "10:47", onShowStops = {}, onEnd = {}, modifier = Modifier.width(400.dp)) }
+}
+
+@PreviewTest
+@Preview(name = "navigation-next-stop-light", locale = "de", showBackground = true)
+@Preview(name = "navigation-next-stop-dark", locale = "de", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+fun NavigationNextStopPreview() = Bar(NavigationArrival(stopIndex = 1, name = "EnBW", place = "Barsbüttel", minutesFromStart = 4.0, socPercent = 39.0))
+
+@PreviewTest
+@Preview(name = "navigation-last-leg-light", locale = "de", showBackground = true)
+@Preview(name = "navigation-last-leg-dark", locale = "de", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+fun NavigationLastLegPreview() =
+    Bar(NavigationArrival(stopIndex = null, name = "Heikendorf, Schleswig-Holstein, Deutschland", place = null, minutesFromStart = 94.0, socPercent = 41.0))
