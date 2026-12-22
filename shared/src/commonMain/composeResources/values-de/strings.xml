@@ -132,8 +132,9 @@
     <string name="home_pill_charge_now">Jetzt laden</string>
     <string name="home_pill_active_route">Aktive Route</string>
     <string name="active_route_title">Aktive Route</string>
-    <string name="active_route_end">Navigieren beenden</string>
-    <string name="active_route_ended">Navigation beendet</string>
+    <string name="active_route_end">Fahrt beenden</string>
+    <string name="active_route_ended">Fahrt beendet</string>
+    <string name="active_route_undo">Rückgängig</string>
     <string name="active_route_replanned">Route von hier neu geplant</string>
     <string name="active_route_show_on_map">Auf der Karte zeigen</string>
     <string name="soc_dialog_car_silent">Das Auto meldet keinen Ladestand. Bitte den aktuellen Wert wählen, damit die Route von hier neu geplant wird.</string>
@@ -387,4 +388,6 @@
     <string name="nav_stop_reached">Ladestopp erreicht</string>
     <string name="nav_charge_until">Laden bis %1$d% · bis etwa %2$s</string>
     <string name="nav_continue">Weiterfahren</string>
+    <string name="nav_continue_here">Hier weiterfahren</string>
+    <string name="nav_arrived">Ziel erreicht</string>
 </resources>

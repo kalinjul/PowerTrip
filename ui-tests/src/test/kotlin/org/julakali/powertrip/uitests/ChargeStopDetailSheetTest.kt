@@ -20,7 +20,7 @@ class ChargeStopDetailSheetTest {
     val compose = createAndroidComposeRule<ComponentActivity>()
 
     private fun sheet(tripLine: String? = null, stop: ChargeStop = Fixtures.chargeStop) = compose.setThemedContent {
-        ChargeStopDetailSheet(stop = stop, live = null, onDismiss = {}, onOpenMaps = {}, tripLine = tripLine)
+        ChargeStopDetailSheet(stop = stop, live = null, onDismiss = {}, onNavigate = {}, tripLine = tripLine)
     }
 
     private val perKwh = Tariff("EUR", listOf(PriceComponent(PriceKind.PER_KWH, 0.59)))

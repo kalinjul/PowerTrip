@@ -282,7 +282,10 @@ The rules that hold everywhere:
   from the shared `TripNavigationViewModel`, one stretch at a time: to the
   next charging stop, where the drive rests until the driver continues or
   drives off and the rest is planned anew, and last to the destination. A
-  charger picked from "Charge now" goes in front of all that.
+  charger the driver picks to navigate to goes in front of all that. The
+  trip and its drive are one thing: ending either ends both, and so does
+  arriving. A trip is only active without guidance when it was sent to
+  another app or the app was restarted.
 - **Ferrostar's routes come from the PowerTrip backend**
   (`POST /v1/navigation/route`, Valhalla's answer passed through). Ferrostar
   builds that request itself, so it has its own OkHttp client carrying the

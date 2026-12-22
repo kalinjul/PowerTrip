@@ -53,6 +53,7 @@ import org.koin.androidx.compose.koinViewModel
 import kotlin.math.roundToInt
 import org.julakali.powertrip.shared.resources.Res
 import org.julakali.powertrip.shared.resources.active_route_end
+import org.julakali.powertrip.shared.resources.nav_continue_here
 import org.julakali.powertrip.shared.resources.active_route_replanned
 import org.julakali.powertrip.shared.resources.soc_dialog_car_silent
 import org.julakali.powertrip.shared.resources.soc_dialog_title
@@ -62,12 +63,13 @@ import org.julakali.powertrip.shared.resources.trip_soc_confirm
 import org.julakali.powertrip.shared.resources.trip_summary_distance
 import org.julakali.powertrip.shared.resources.trip_summary_stops
 
-/** The committed trip's page. Leaves via [onEnded] once the trip is gone. */
+/** The committed trip's page. */
 @Composable
 fun ActiveRouteRoute(
     onOpenStop: (PlannedStop) -> Unit,
     onSendToMaps: (String) -> Unit,
-    onEnded: () -> Unit,
+    /** Ends the trip; the caller leaves the page. */
+    onEnd: () -> Unit,
     onOpenGarage: () -> Unit,
     modifier: Modifier = Modifier,
     /** `null` where navigation is already running. */
@@ -93,7 +95,7 @@ fun ActiveRouteRoute(
                 )
                 if (result == SnackbarResult.ActionPerformed) onOpenGarage()
             }
-            ActiveRouteEvent.Ended -> onEnded()
+            ActiveRouteEvent.Ended -> Unit
         }
         viewModel.onEventHandled()
     }
@@ -111,7 +113,7 @@ fun ActiveRouteRoute(
             onSendToMaps = { uiState.mapsUrl?.let(onSendToMaps) },
             onSendDestinationToMaps = { uiState.destinationMapsUrl?.let(onSendToMaps) },
             onReplan = viewModel::onReplanRequested,
-            onEnd = viewModel::endTrip,
+            onEnd = onEnd,
             canReplan = uiState.canReplan,
             socInput = uiState.socInput,
             onSocInputChange = viewModel::onSocInputChanged,
@@ -242,6 +244,8 @@ fun ActiveRouteScreen(
             departure = departure,
             onOpenDestination = onSendDestinationToMaps,
             onStartNavigation = onStartNavigation,
+            // The trip is under way already, guided elsewhere or not at all.
+            startLabel = Res.string.nav_continue_here,
         )
     }
 }

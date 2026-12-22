@@ -46,6 +46,7 @@ import org.julakali.powertrip.shared.domain.usecases.EndTripInteractor
 import org.julakali.powertrip.shared.domain.usecases.RefreshTripSitesInteractor
 import org.julakali.powertrip.shared.domain.usecases.DismissPlannedTripInteractor
 import org.julakali.powertrip.shared.domain.usecases.ReplanCommittedTripInteractor
+import org.julakali.powertrip.shared.domain.usecases.RestoreTripInteractor
 import org.julakali.powertrip.shared.domain.usecases.ReplanWithArrivalSocInteractor
 import org.julakali.powertrip.shared.domain.usecases.RemoveVehicleInteractor
 import org.julakali.powertrip.shared.domain.usecases.EditVehicleInteractor
@@ -140,6 +141,7 @@ fun chargeStopsModule(): Module = module {
     factory { ReplanWithArrivalSocInteractor(get(), get(), get()) }
     factory { CommitTripInteractor(get(), get()) }
     factory { EndTripInteractor(get()) }
+    factory { RestoreTripInteractor(get()) }
     factory { RefreshTripSitesInteractor(get(), get(), get()) }
     factory { DismissPlannedTripInteractor(get()) }
     factory { ReplanCommittedTripInteractor(get(), get(), get(), get(), get(), get(), get(), get(), get()) }

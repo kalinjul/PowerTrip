@@ -130,8 +130,9 @@
     <string name="home_pill_charge_now">Charge now</string>
     <string name="home_pill_active_route">Active route</string>
     <string name="active_route_title">Active route</string>
-    <string name="active_route_end">End navigation</string>
-    <string name="active_route_ended">Navigation ended</string>
+    <string name="active_route_end">End trip</string>
+    <string name="active_route_ended">Trip ended</string>
+    <string name="active_route_undo">Undo</string>
     <string name="active_route_replanned">Route replanned from here</string>
     <string name="active_route_show_on_map">Show on map</string>
     <string name="soc_dialog_car_silent">Your car isn't reporting its battery level. Pick the current value to replan the route from here.</string>
@@ -386,4 +387,6 @@
     <string name="nav_stop_reached">Stop reached</string>
     <string name="nav_charge_until">Charge to %1$d% · until about %2$s</string>
     <string name="nav_continue">Continue</string>
+    <string name="nav_continue_here">Continue here</string>
+    <string name="nav_arrived">You have arrived</string>
 </resources>

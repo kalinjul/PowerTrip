@@ -69,6 +69,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -171,6 +172,7 @@ fun TripSheetContent(
     onOpenDestination: (() -> Unit)? = null,
     /** Our own turn-by-turn; with it, sending to Maps steps back to an icon beside it. */
     onStartNavigation: (() -> Unit)? = null,
+    startLabel: StringResource = Res.string.nav_start,
 ) {
     val selecting = selection.selecting
     val selectionA = selection.a
@@ -241,7 +243,7 @@ fun TripSheetContent(
                         modifier = Modifier.weight(1f),
                     ) {
                         Icon(Icons.Filled.Navigation, contentDescription = null, modifier = Modifier.size(15.dp))
-                        Text(stringResource(Res.string.nav_start), maxLines = 1, modifier = Modifier.padding(start = 6.dp))
+                        Text(stringResource(startLabel), maxLines = 1, modifier = Modifier.padding(start = 6.dp))
                     }
                     OutlinedIconButton(
                         onClick = sendToMaps,

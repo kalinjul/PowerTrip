@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -17,7 +18,9 @@ import org.julakali.powertrip.shared.domain.StopArrival
 import org.julakali.powertrip.shared.domain.TimeProvider
 import org.julakali.powertrip.shared.domain.TripRepository
 import org.julakali.powertrip.shared.domain.reportedByCar
+import org.julakali.powertrip.shared.domain.usecases.EndTripInteractor
 import org.julakali.powertrip.shared.domain.usecases.ReplanCommittedTripInteractor
+import org.julakali.powertrip.shared.domain.usecases.RestoreTripInteractor
 
 /** Where turn-by-turn navigation drives: what is still ahead, the next waypoint first. */
 data class NavigationTarget(
@@ -55,10 +58,15 @@ data class StopReached(
     val planCommittedAt: Long?,
 )
 
+sealed interface TripNavigationEvent {
+    /** The destination is reached; the trip ended with that. */
+    data object Arrived : TripNavigationEvent
+}
+
 data class TripNavigationUiState(
     /** `null` with nothing to navigate: no committed trip and no charger picked. */
     val target: NavigationTarget? = null,
-    /** The driver started turn-by-turn along [target]. */
+    /** Guided here. A trip can be active without: sent to another app, or the app was restarted. */
     val driving: Boolean = false,
     /** Guidance rests while this is set. */
     val atStop: StopReached? = null,
@@ -72,6 +80,8 @@ class TripNavigationViewModel(
     private val trips: TripRepository,
     private val feature: ChargeStopsFeature,
     private val replanCommittedTrip: ReplanCommittedTripInteractor,
+    private val endTrip: EndTripInteractor,
+    private val restoreTrip: RestoreTripInteractor,
     private val time: TimeProvider,
 ) : ViewModel() {
 
@@ -90,6 +100,10 @@ class TripNavigationViewModel(
 
     private val drive = MutableStateFlow(Drive())
     private var lastFix: Fix? = null
+    private var ended: Pair<CommittedTrip?, Drive>? = null
+
+    private val events = MutableStateFlow<TripNavigationEvent?>(null)
+    val event: StateFlow<TripNavigationEvent?> = events.asStateFlow()
 
     val uiState: StateFlow<TripNavigationUiState> = combine(trips.state, drive) { state, drive ->
         uiState(state.committed, drive)
@@ -106,14 +120,35 @@ class TripNavigationViewModel(
         drive.update { it.copy(started = trips.state.value.committed != null || it.detour != null) }
     }
 
-    /** Drives to a charger picked in "charge now" first; the trip, if there is one, goes on from there. */
+    /** Drives to a charger the driver picked first; the trip, if there is one, goes on from there. */
     fun startTo(charger: ChargeSite) {
-        drive.update { it.copy(started = true, detour = charger, atStop = null) }
+        val trip = trips.state.value.committed
+        drive.update {
+            val headedThere = it.detour == null && trip?.plan?.stops?.getOrNull(it.passedOf(trip))?.site?.id == charger.id
+            if (headedThere) it.copy(started = true) else it.copy(started = true, detour = charger, atStop = null)
+        }
     }
 
-    /** Ends the drive; the trip itself stays under way. */
-    fun stop() {
-        drive.update { Drive() }
+    /** Ends the drive and the trip with it. */
+    fun end() {
+        val trip = trips.state.value.committed
+        ended = trip to drive.value
+        drive.value = Drive()
+        if (trip != null) viewModelScope.launch { endTrip(Unit) }
+    }
+
+    /** Takes back the last [end]: the trip and where the drive stood in it. */
+    fun undoEnd() {
+        val (trip, driven) = ended ?: return
+        ended = null
+        viewModelScope.launch {
+            if (trip != null) restoreTrip(trip)
+            drive.value = driven
+        }
+    }
+
+    fun onEventHandled() {
+        events.value = null
     }
 
     /** On from the stop: the rest of the trip is planned anew from here, with what was charged. */
@@ -149,10 +184,21 @@ class TripNavigationViewModel(
             if (StopArrival.left(fix, reached.position)) continueDrive()
             return
         }
-        val next = nextStop(trip, current) ?: return
+        val next = nextStop(trip, current)
+        if (next == null) {
+            if (trip != null && StopArrival.reached(fix, trip.plan.destination.position)) arrive()
+            return
+        }
         if (StopArrival.reached(fix, next.position)) {
             drive.update { it.copy(atStop = next.copy(arrivedAtEpochMillis = time.nowMillis())) }
         }
+    }
+
+    private fun arrive() {
+        ended = null
+        drive.value = Drive()
+        events.value = TripNavigationEvent.Arrived
+        viewModelScope.launch { endTrip(Unit) }
     }
 
     /** The charger guidance goes to, as the stop it will be once reached; `null` on the way to the destination. */

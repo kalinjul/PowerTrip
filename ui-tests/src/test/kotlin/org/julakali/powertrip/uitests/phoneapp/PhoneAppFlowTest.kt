@@ -46,6 +46,7 @@ import org.julakali.powertrip.shared.domain.MapsHandoff
 import org.julakali.powertrip.shared.domain.ChargeSite
 import org.julakali.powertrip.shared.resources.Res
 import org.julakali.powertrip.shared.resources.active_route_end
+import org.julakali.powertrip.shared.resources.active_route_undo
 import org.julakali.powertrip.shared.resources.cn_close
 import org.julakali.powertrip.shared.resources.active_route_show_on_map
 import org.julakali.powertrip.shared.resources.addcar_custom_named
@@ -251,7 +252,7 @@ class PhoneAppFlowTest {
     }
 
     @Test
-    fun `start turns the map into the drive, and back ends it with the trip still under way`() {
+    fun `start turns the map into the drive`() {
         launch()
         val stops = compose.string(Res.string.nav_stops)
         searchAndPick()
@@ -263,12 +264,6 @@ class PhoneAppFlowTest {
         compose.waitUntil(5_000) { compose.onAllNodesWithContentDescription(stops).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText(searchHint()).assertDoesNotExist()
         compose.onNodeWithText(chargeNowPill()).assertDoesNotExist()
-        assertNotNull(harness.trips.state.value.committed)
-
-        pressBack()
-
-        waitForText(searchHint())
-        compose.onNodeWithContentDescription(stops).assertDoesNotExist()
         assertNotNull(harness.trips.state.value.committed)
     }
 
@@ -310,6 +305,26 @@ class PhoneAppFlowTest {
         waitForText(searchHint())
         compose.onNodeWithContentDescription(stops).assertDoesNotExist()
         assertNull(harness.trips.state.value.committed)
+    }
+
+    @Test
+    fun `undo after ending brings the trip and its drive back`() {
+        launch()
+        val end = compose.string(Res.string.active_route_end)
+        val stops = compose.string(Res.string.nav_stops)
+        searchAndPick()
+        waitForTrip()
+        compose.onNodeWithText(compose.string(Res.string.nav_start)).performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithContentDescription(stops).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithContentDescription(stops).performClick()
+        waitForText(end)
+        compose.onNodeWithText(end).performClick()
+        waitForText(compose.string(Res.string.active_route_undo))
+
+        compose.onNodeWithText(compose.string(Res.string.active_route_undo)).performClick()
+
+        compose.waitUntil(5_000) { compose.onAllNodesWithContentDescription(stops).fetchSemanticsNodes().isNotEmpty() }
+        assertNotNull(harness.trips.state.value.committed)
     }
 
     @Test
@@ -439,7 +454,7 @@ class PhoneAppFlowTest {
     }
 
     @Test
-    fun `navigation starten from a stop's detail sheet opens a geo uri for that site`() {
+    fun `start navigation from a planned stop's detail sheet starts the trip, in the app`() {
         launch()
         searchAndPick()
         waitForTrip()
@@ -450,10 +465,10 @@ class PhoneAppFlowTest {
         waitForText(compose.string(Res.string.phone_detail_navigate))
         compose.onNodeWithText(compose.string(Res.string.phone_detail_navigate)).performClick()
 
-        assertEquals(MapsHandoff.geoUri(stop.position, stop.name), nextStartedUrl())
-        // Navigating to a single stop commits the whole plan.
-        waitForText(compose.string(Res.string.active_route_end))
+        val stops = compose.string(Res.string.nav_stops)
+        compose.waitUntil(5_000) { compose.onAllNodesWithContentDescription(stops).fetchSemanticsNodes().isNotEmpty() }
         assertNotNull(harness.trips.state.value.committed)
+        assertNull(Shadows.shadowOf(compose.activity).nextStartedActivity)
     }
 
     @Test

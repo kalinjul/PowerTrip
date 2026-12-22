@@ -146,7 +146,7 @@ fun PhoneNavDisplay(
                     ActiveRouteRoute(
                         onOpenStop = onOpenStop,
                         onSendToMaps = onSendToMaps,
-                        onEnded = {
+                        onEnd = {
                             navigator.back()
                             onTripEnded()
                         },

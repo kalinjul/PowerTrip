@@ -26,6 +26,7 @@ class CommitTripInteractor : Interactor<Params, CommittedTrip>             // "A
 class ReplanCommittedTripInteractor : Interactor<Params, TripPlanResult?>  // plans the active route anew and commits it
 class DismissPlannedTripInteractor : Interactor<Unit, Unit>
 class EndTripInteractor : Interactor<Unit, Unit>
+class RestoreTripInteractor : Interactor<CommittedTrip, Unit>              // "Undo" after ending: the trip is active again as it was
 class RefreshTripSitesInteractor : Interactor<Unit, Unit>                  // refills the store along the trips' routes, gives the stops its sites, marks the ones it lacks
 
 // Garage and catalog

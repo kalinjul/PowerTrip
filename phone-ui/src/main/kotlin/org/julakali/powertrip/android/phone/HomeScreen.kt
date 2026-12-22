@@ -139,7 +139,7 @@ fun HomeRoute(
     onPick: (Destination) -> Unit,
     onClearTrip: () -> Unit,
     /** A link for the navigation app, from the detail sheet of the given charger. */
-    onOpenMaps: (ChargeStop, String) -> Unit,
+    onNavigateTo: (ChargeStop) -> Unit,
     /** How far the floating buttons reach up from the bottom edge, 0 while none are shown. */
     onFloatingControlsHeight: (Dp) -> Unit,
     /** The open "charge now" sheet, whose candidates the map shows. */
@@ -230,7 +230,7 @@ fun HomeRoute(
             stop = stop,
             live = uiState.selectedStopLive,
             onDismiss = viewModel::onSelectedStopDismissed,
-            onOpenMaps = { link -> onOpenMaps(stop, link) },
+            onNavigate = { onNavigateTo(stop) },
             tripLine = tripLineFor(stop),
         )
     }

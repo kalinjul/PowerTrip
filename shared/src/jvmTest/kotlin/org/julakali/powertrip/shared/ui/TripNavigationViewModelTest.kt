@@ -18,7 +18,9 @@ import org.julakali.powertrip.shared.domain.NetworkPreferences
 import org.julakali.powertrip.shared.domain.TripPlanResult
 import org.julakali.powertrip.shared.domain.TripPlanning
 import org.julakali.powertrip.shared.domain.VehicleProfile
+import org.julakali.powertrip.shared.domain.usecases.EndTripInteractor
 import org.julakali.powertrip.shared.domain.usecases.ReplanCommittedTripInteractor
+import org.julakali.powertrip.shared.domain.usecases.RestoreTripInteractor
 import org.julakali.powertrip.shared.domain.usecases.UpdateManualSocInteractor
 import org.julakali.powertrip.shared.settings.DataStorePreferencesRepository
 import org.julakali.powertrip.shared.settings.InMemoryPreferencesDataStore
@@ -125,6 +127,8 @@ class TripNavigationViewModelTest {
                 { 99L },
                 testDispatchers,
             ),
+            EndTripInteractor(trips),
+            RestoreTripInteractor(trips),
             time = { 7L },
         ),
     )
@@ -302,10 +306,63 @@ class TripNavigationViewModelTest {
         viewModel.start()
         assertTrue(viewModel.uiState.await { it.driving }.driving)
 
-        viewModel.stop()
-        val stopped = viewModel.uiState.await { !it.driving }
-        assertNotNull(stopped.target, "stopping the drive leaves the trip under way")
         Unit
+    }
+
+    @Test
+    fun `ending the drive ends the trip with it`() = runBlocking {
+        val viewModel = drivingTwoStops()
+
+        viewModel.end()
+
+        assertNull(viewModel.uiState.await { !it.driving }.target)
+        assertNull(trips.state.first { it.committed == null }.committed)
+    }
+
+    @Test
+    fun `an ended trip comes back as it was, stops behind it included`() = runBlocking<Unit> {
+        val viewModel = drivingTwoStops()
+        viewModel.standingAt(kassel)
+        viewModel.uiState.await { it.atStop != null }
+        replanned = TripPlanResult.NoConnection
+        viewModel.continueDrive()
+        viewModel.uiState.await { it.atStop == null && it.target?.arrivals?.first()?.name == "b" }
+        viewModel.end()
+        viewModel.uiState.await { it.target == null }
+
+        viewModel.undoEnd()
+
+        val back = viewModel.uiState.await { it.driving }
+        assertEquals("b", back.target!!.arrivals.first().name)
+        assertNotNull(trips.state.value.committed)
+    }
+
+    @Test
+    fun `standing at the destination ends the trip and says so`() = runBlocking {
+        commit(plan())
+        val viewModel = viewModel()
+        viewModel.start()
+        viewModel.uiState.await { it.driving }
+
+        viewModel.standingAt(muenchen.position)
+
+        assertEquals(TripNavigationEvent.Arrived, viewModel.event.await { it != null })
+        assertNull(trips.state.first { it.committed == null }.committed)
+        assertFalse(viewModel.uiState.await { !it.driving }.driving)
+    }
+
+    @Test
+    fun `navigating to the stop the trip heads for anyway just starts the trip`() = runBlocking {
+        vehicles.setManualSocPercent(60.0)
+        val first = stop("a", kassel, 300.0)
+        commit(plan(first, stop("b", wuerzburg, 500.0)))
+        val viewModel = viewModel()
+
+        viewModel.startTo(first.site)
+
+        val state = viewModel.uiState.await { it.driving }
+        assertEquals(listOf(1, 2, null), state.target!!.arrivals.map { it.stopIndex })
+        assertEquals(3, state.target.waypoints.size)
     }
 
     @Test
