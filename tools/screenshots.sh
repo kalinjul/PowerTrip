@@ -96,10 +96,13 @@ echo "sdk.dir=/sdk" > "$WORK/local.properties"
 lock=()
 if command -v flock >/dev/null; then lock=(flock "$LINUX_HOME/gradle.lock")
 elif command -v lockf >/dev/null; then lock=(lockf -k "$LINUX_HOME/gradle.lock"); fi
+# Under Rosetta, G1 renders the previews at half the speed ParallelGC does.
+jvm_options="-XX:+UseParallelGC"
 status=0
 ${lock[@]+"${lock[@]}"} "$ENGINE" run --rm --platform "$PLATFORM" \
   "${USER_ARGS[@]}" \
   -e HOME=/gradle-home -e GRADLE_USER_HOME=/gradle-home -e ANDROID_HOME=/sdk \
+  -e JAVA_TOOL_OPTIONS="$jvm_options" \
   -v "$WORK":/work \
   -v "$LINUX_HOME/gradle":/gradle-home \
   -v "$SDK":/sdk:ro \
