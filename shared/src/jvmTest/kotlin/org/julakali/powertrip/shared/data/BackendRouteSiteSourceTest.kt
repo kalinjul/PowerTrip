@@ -256,7 +256,7 @@ class BackendRouteSiteSourceTest {
     fun aServerFailurePropagates() {
         for (status in listOf(HttpStatusCode.BadGateway, HttpStatusCode.ServiceUnavailable)) {
             val mock = MockEngine { respondError(status) }
-            val source = BackendRouteSiteSource(createHttpClient(mock, TestBackend))
+            val source = BackendRouteSiteSource(createInstantRetryHttpClient(mock))
 
             assertFailsWith<Exception>(status.toString()) { runBlocking { source.query() } }
         }
