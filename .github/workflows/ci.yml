@@ -101,23 +101,21 @@ jobs:
             exit 1
           fi
 
-      - name: Build debug APK
-        run: ./gradlew :androidApp:assembleDebug
-
-      - name: Shared tests (JVM target)
-        # The live contract tests against the backend stay off (they only run
-        # with POWERTRIP_LIVE=1): a test that goes red because a server
-        # hiccups says nothing about this repository. AGENTS.md, "Tests".
-        run: ./gradlew :shared:jvmTest
-
-      - name: Phone UI behaviour tests (Robolectric)
-        run: ./gradlew :ui-tests:testDebugUnitTest
-
-      - name: Phone UI screenshot tests
-        # Compares against the goldens in ui-tests/src/screenshotTestDebug/reference.
-        # A real change needs `./gradlew :ui-tests:updateDebugScreenshotTest`
-        # and the new PNGs committed; the HTML report below shows the diff.
-        run: ./gradlew :ui-tests:validateDebugScreenshotTest
+      # One invocation, so Gradle runs the builds and test suites side by side.
+      # The live contract tests against the backend stay off (they only run
+      # with POWERTRIP_LIVE=1): a test that goes red because a server hiccups
+      # says nothing about this repository. The screenshot goldens live in
+      # ui-tests/src/screenshotTestDebug/reference; a real change needs
+      # `tools/screenshots.sh update` and the new PNGs committed, the HTML
+      # report below shows the diff.
+      - name: Build, shared, phone and car tests, screenshot goldens
+        run: >-
+          ./gradlew --continue
+          :androidApp:assembleDebug
+          :shared:jvmTest
+          :ui-tests:testDebugUnitTest
+          :androidApp:testDebugUnitTest
+          :ui-tests:validateDebugScreenshotTest
 
       - name: Upload test reports
         if: failure()
@@ -130,6 +128,8 @@ jobs:
             ui-tests/build/reports/tests/
             ui-tests/build/test-results/
             ui-tests/build/reports/screenshotTest/
+            androidApp/build/reports/tests/
+            androidApp/build/test-results/
           retention-days: 7
 
       - name: Upload debug APK
