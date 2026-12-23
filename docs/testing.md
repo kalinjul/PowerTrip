@@ -32,6 +32,7 @@ pinned through `LocalNow` so trip times don't drift.
 
 ```bash
 tools/check.sh                                     # the gates of the app you touched, as CI runs them
+                                                   # (iOS: the Xcode round only when iosApp/ changed)
 tools/check.sh sides                               # which app that is: android, ios, both or none
 tools/check.sh android|ios|all [--record] [--no-goldens]
 
@@ -47,15 +48,18 @@ The two gradle screenshot tasks also run natively, but only the container
 render counts: layoutlib anti-aliases differently on macOS and Linux, and
 a golden recorded on a Mac fails on CI (and the other way round). The
 script runs them on `linux/amd64` with the JDK CI uses, the host SDK
-mounted read-only and its own Gradle home under `~/.powertrip-linux`.
-The first run pulls everything and takes a few minutes; later ones are
-quicker. It runs with `docker` or rootless `podman`, whichever is
+mounted read-only, its own Gradle home under `~/.powertrip-linux`, and a
+copy of the checkout there that it syncs before each run, so the Mac build
+and the container never invalidate each other's `build/`. One container
+build runs at a time. The first run per checkout takes a few minutes; later
+ones recompile only what changed. It runs with `docker` or rootless `podman`, whichever is
 installed (`POWERTRIP_CONTAINER_ENGINE` picks one when both are).
 
 Goldens live in `ui-tests/src/screenshotTestDebug/reference/`, one PNG per
 `@PreviewTest` function. The validate task writes an HTML report with
 reference, actual and diff to
-`ui-tests/build/reports/screenshotTest/preview/debug/index.html`.
+`ui-tests/build/reports/screenshotTest/preview/debug/index.html` inside
+that copy; the script prints its path when the check fails.
 
 Tolerance is 0.1 % (`imageDifferenceThreshold` in `ui-tests/build.gradle.kts`).
 A single recoloured 24dp badge in a sheet-sized image is about 0.3 %, so

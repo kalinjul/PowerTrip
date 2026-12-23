@@ -2,7 +2,8 @@
 #
 # The quality gates, for the side a change touches, the same ones CI runs.
 #
-#   tools/check.sh                  # the sides changed since main (committed or not)
+#   tools/check.sh                  # the sides changed since main (committed or not);
+#                                   # iOS gets its Xcode round only when iosApp/ changed
 #   tools/check.sh android|ios|all  # one side, or both, regardless of the diff
 #   tools/check.sh sides            # only print which sides changed
 #   --no-goldens                    # skip the screenshot comparison (durchziehen's inner loop)
@@ -42,7 +43,7 @@ while [ $# -gt 0 ]; do
 done
 if $record && ! $goldens; then die "--record and --no-goldens contradict each other"; fi
 
-changed_sides() {
+changed_files() {
   local ref="$base"
   if [ -z "$ref" ]; then
     if git -C "$REPO_ROOT" rev-parse -q --verify origin/main >/dev/null; then ref=origin/main; else ref=main; fi
@@ -52,8 +53,9 @@ changed_sides() {
   {
     git -C "$REPO_ROOT" diff --name-only "$fork"
     git -C "$REPO_ROOT" ls-files --others --exclude-standard
-  } | "$REPO_ROOT/tools/changed-sides.sh"
+  }
 }
+changed_sides() { changed_files | "$REPO_ROOT/tools/changed-sides.sh"; }
 
 case "$target" in
   sides) changed_sides; exit 0 ;;
@@ -61,6 +63,10 @@ case "$target" in
   all) sides="android ios" ;;
   *) sides="$target" ;;
 esac
+
+# The Xcode round only for Swift changes; shared code gets its Kotlin/Native tests.
+ios_full=true
+if [ "$target" = auto ] && ! $record && ! changed_files | grep -q '^iosApp/'; then ios_full=false; fi
 
 if [ -z "$sides" ]; then
   echo "Nothing either app builds on changed; no gates to run."
@@ -147,6 +153,13 @@ ios_gates() {
   # A Mac with only the Command Line Tools has an xcodebuild that refuses to run.
   if [ "$(uname)" != Darwin ] || ! xcodebuild -version >/dev/null 2>&1; then
     ios_linux_gates
+    return
+  fi
+  if ! $ios_full; then
+    step "iOS: shared tests on Kotlin/Native"
+    gradle :shared:iosSimulatorArm64Test
+    echo
+    echo "iOS app build, snapshot goldens and UI tests skipped: nothing in iosApp/ changed. tools/check.sh ios runs them."
     return
   fi
   # Only the goldens depend on the pin; the build and tests run on any Xcode.

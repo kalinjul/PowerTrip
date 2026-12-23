@@ -213,7 +213,7 @@ class BackendChargeSiteSourceTest {
     fun aServerErrorPropagates() {
         val engine = MockEngine { respondError(HttpStatusCode.BadGateway) }
         val source = BackendChargeSiteSource(
-            createHttpClient(engine, TestBackend),
+            createInstantRetryHttpClient(engine),
         )
 
         assertFailsWith<Exception> { runBlocking { source.query(area, emptySet()) } }

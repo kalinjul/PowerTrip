@@ -431,7 +431,8 @@ everything above that stays unverified on Linux gets checked:
    runs the gates of the app the change touches, the same ones CI runs:
    - **Android:** every module compiles; shared, phone and car tests; the
      goldens in the container.
-   - **iOS:** Kotlin/Native tests; the app and its test bundles build,
+   - **iOS:** Kotlin/Native tests. When `iosApp/` changed, or with
+     `tools/check.sh ios`, also: the app and its test bundles build,
      Swift warnings being errors; snapshot goldens on the pinned simulator;
      the XCUITest when `iosApp/Secrets.xcconfig` exists.
 

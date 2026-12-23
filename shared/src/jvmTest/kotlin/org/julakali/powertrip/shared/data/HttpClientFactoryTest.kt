@@ -43,7 +43,7 @@ class HttpClientFactoryTest {
             respondError(HttpStatusCode.BadGateway)
         }
 
-        assertFailsWith<Exception> { createHttpClient(engine, backend).get("v1/networks") }
+        assertFailsWith<Exception> { createInstantRetryHttpClient(engine, backend).get("v1/networks") }
 
         assertEquals(3, calls, "one try and two retries")
     }
