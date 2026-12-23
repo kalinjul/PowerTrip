@@ -292,6 +292,18 @@ class ObserveChargeNowTest {
     }
 
     @Test
+    fun `chargers planned with all networks serve the driver's ones without asking again`() = runBlocking {
+        preferences.setNetworks(onlyIonity)
+        val planned = RouteChargers(listOf(site("ionity", 300.0, 20.0).of("ionity"), site("shell", 300.0, 12.0).of("shell")), emptySet())
+
+        observe(ChargeNowObserver.Params(here, along = route, chargers = planned))
+        refresh(RefreshChargeNowInteractor.Params(here, along = route, chargers = planned)).getOrThrow()
+
+        assertTrue(fetches.none { it.second.isNotEmpty() })
+        assertEquals("ionity", await { it != null }!!.candidates.first().site.id)
+    }
+
+    @Test
     fun `chargers planned with other networks than the driver's current ones are not trusted`() = runBlocking {
         preferences.setNetworks(onlyIonity)
         val planned = RouteChargers(listOf(site("tesla", 300.0, 20.0).of("tesla")), setOf("tesla"))

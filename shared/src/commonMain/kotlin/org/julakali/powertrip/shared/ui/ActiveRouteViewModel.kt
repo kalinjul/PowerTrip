@@ -124,12 +124,15 @@ class ActiveRouteViewModel(
         replan(socPercent.toDouble())
     }
 
+    /** The re-plan had a gap only other networks could close: re-plans with all of them. */
+    fun replanWithAllNetworks() = replan(allNetworks = true)
+
     /** Plans the same destination from where we are now and keeps that instead of the stored plan. */
-    fun replan(socPercent: Double? = null) {
+    fun replan(socPercent: Double? = null, allNetworks: Boolean = false) {
         if (uiState.value.trip == null) return
         val from = feature.currentFix.value?.position ?: return
         viewModelScope.launch {
-            val result = replanCommittedTrip(ReplanCommittedTripInteractor.Params(from, socPercent)).getOrNull()
+            val result = replanCommittedTrip(ReplanCommittedTripInteractor.Params(from, socPercent, allNetworks = allNetworks)).getOrNull()
             events.value = when (result) {
                 is TripPlanResult.Planned -> ActiveRouteEvent.Replanned
                 TripPlanResult.NoVehicle -> ActiveRouteEvent.VehicleMissing

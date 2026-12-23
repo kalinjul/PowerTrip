@@ -19,6 +19,7 @@ import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
@@ -467,18 +468,70 @@ class TripPlannerTest {
         assertTrue(plan.stops.first().departureSocPercent <= 80.0 + 1e-9)
     }
 
-    /** Preferences are prices since #72: a leg with only other networks still plans. */
     @Test
-    fun `a non-preferred network is used when nothing else is in reach`() {
+    fun `a gap only other networks could close is said to be the driver's networks`() = runBlocking<Unit> {
+        val route = straightRoute(averageSpeedKmh = 100.0)
+        val onlyIonity = NetworkPreferences(onlyPreferred = true, preferredOperators = setOf("ionity"))
+
+        val result = planner(route, listOf(siteAt(route, 300.0)))
+            .plan(start, destination, model3, startSocPercent = 80.0, networks = onlyIonity)
+
+        assertTrue(assertIs<TripPlanResult.NoChargerInReach>(result).ownNetworksOnly)
+    }
+
+    @Test
+    fun `without a network filter a gap is no network's fault`() = runBlocking<Unit> {
+        val route = straightRoute()
+
+        val result = planner(route, sites = emptyList()).plan(start, destination, id4, startSocPercent = 90.0)
+
+        assertFalse(assertIs<TripPlanResult.NoChargerInReach>(result).ownNetworksOnly)
+    }
+
+    @Test
+    fun `with all networks another network closes the gap`() {
         val route = straightRoute(averageSpeedKmh = 100.0)
         val onlyIonity = NetworkPreferences(onlyPreferred = true, preferredOperators = setOf("ionity"))
         val plan = assertIs<TripPlanResult.Planned>(
             runBlocking {
                 planner(route, listOf(siteAt(route, 300.0)))
-                    .plan(start, destination, model3, startSocPercent = 80.0, networks = onlyIonity)
+                    .plan(start, destination, model3, startSocPercent = 80.0, networks = onlyIonity, allNetworks = true)
             },
         ).plan
         assertEquals("Audi", plan.stops.single().site.operator)
+        assertTrue(plan.allNetworks)
+    }
+
+    @Test
+    fun `with all networks the driver's own slow charger still beats a much faster other one`() {
+        val route = straightRoute(averageSpeedKmh = 100.0)
+        val ionity = siteAt(route, 300.0, powerKw = 50.0).copy(id = "demo:ionity", operator = "Ionity", networkKey = "ionity")
+        val audi = siteAt(route, 300.0, powerKw = 300.0).copy(id = "demo:audi")
+        val onlyIonity = NetworkPreferences(onlyPreferred = true, preferredOperators = setOf("ionity"))
+        val plan = assertIs<TripPlanResult.Planned>(
+            runBlocking {
+                planner(route, listOf(ionity, audi))
+                    .plan(start, destination, model3, startSocPercent = 80.0, networks = onlyIonity, allNetworks = true)
+            },
+        ).plan
+
+        val stop = plan.stops.single()
+        assertEquals("Ionity", stop.site.operator)
+        assertTrue(stop.savesMinutes!! < -15.0, "the Audi site would have saved more than the old head start")
+    }
+
+    @Test
+    fun `all networks are asked for and kept as the trip's chargers`() = runBlocking<Unit> {
+        val route = straightRoute()
+        val source = FakeRouteSiteSource(route, sitesAlong(route))
+        val onlyIonity = NetworkPreferences(onlyPreferred = true, preferredOperators = setOf("ionity"))
+
+        val plan = assertIs<TripPlanResult.Planned>(
+            TripPlanner(source).plan(start, destination, id4, startSocPercent = 90.0, networks = onlyIonity, allNetworks = true),
+        ).plan
+
+        assertEquals(emptySet(), source.requests.single().networkKeys)
+        assertEquals(emptySet(), plan.chargers?.networkKeys)
     }
 
     @Test
@@ -504,12 +557,12 @@ class TripPlannerTest {
         val plan = assertIs<TripPlanResult.Planned>(
             runBlocking {
                 planner(route, listOf(ionity, audi))
-                    .plan(start, destination, model3, startSocPercent = 80.0, networks = onlyIonity)
+                    .plan(start, destination, model3, startSocPercent = 80.0, networks = onlyIonity, allNetworks = true)
             },
         ).plan
 
         val stop = plan.stops.single()
-        assertEquals("Ionity", stop.site.operator, "the faster Audi site saves less than its penalty")
+        assertEquals("Ionity", stop.site.operator)
         val fasterCharge = chargeMinutes(model3, 300.0, stop.arrivalSocPercent, stop.departureSocPercent)
         assertEquals(fasterCharge - stop.chargeMinutes, stop.savesMinutes!!, 1e-6)
     }

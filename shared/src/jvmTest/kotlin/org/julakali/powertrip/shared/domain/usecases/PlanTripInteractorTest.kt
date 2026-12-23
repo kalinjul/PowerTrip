@@ -40,7 +40,7 @@ class PlanTripTest {
     private val history = DataStoreDestinationHistory(InMemoryPreferencesDataStore())
     private val trips = TripRepository()
 
-    private data class Call(val from: LatLon, val startSocPercent: Double, val arrivalSocPercent: Double)
+    private data class Call(val from: LatLon, val startSocPercent: Double, val arrivalSocPercent: Double, val allNetworks: Boolean = false)
 
     private val calls = mutableListOf<Call>()
     private var plannedWith: VehicleProfile? = null
@@ -56,10 +56,14 @@ class PlanTripTest {
             arrivalSocPercent: Double,
             filters: ChargeFilters,
             networks: NetworkPreferences,
+            allNetworks: Boolean,
         ): TripPlanResult {
-            calls += Call(from, startSocPercent, arrivalSocPercent)
+            calls += Call(from, startSocPercent, arrivalSocPercent, allNetworks)
             plannedWith = vehicle
-            return outcome(destination)
+            return when (val result = outcome(destination)) {
+                is TripPlanResult.Planned -> TripPlanResult.Planned(result.plan.copy(allNetworks = allNetworks))
+                else -> result
+            }
         }
     }
 
@@ -78,6 +82,37 @@ class PlanTripTest {
         chargeMinutes = 0.0,
         arrivalSocPercent = 40.0,
     )
+
+    @Test
+    fun `all networks stay asked for while the same destination is planned again`() = runBlocking<Unit> {
+        vehicles.setVehicle(vehicle)
+        planTrip(PlanTripInteractor.Params(from, munich, allNetworks = true)).getOrThrow()
+
+        planTrip(PlanTripInteractor.Params(from, munich, startSocPercent = 40.0)).getOrThrow()
+
+        assertEquals(listOf(true, true), calls.map { it.allNetworks })
+    }
+
+    @Test
+    fun `a new destination is planned with the driver's networks again`() = runBlocking<Unit> {
+        vehicles.setVehicle(vehicle)
+        planTrip(PlanTripInteractor.Params(from, munich, allNetworks = true)).getOrThrow()
+
+        planTrip(PlanTripInteractor.Params(from, Destination("Augsburg", LatLon(48.37, 10.90)))).getOrThrow()
+
+        assertEquals(listOf(true, false), calls.map { it.allNetworks })
+    }
+
+    @Test
+    fun `a committed trip planned with all networks is re-planned with all networks`() = runBlocking<Unit> {
+        vehicles.setVehicle(vehicle)
+        planTrip(PlanTripInteractor.Params(from, munich, allNetworks = true)).getOrThrow()
+        commitTrip(CommitTripInteractor.Params(trips.state.value.planned!!, 60.0)).getOrThrow()
+
+        replanCommitted(ReplanCommittedTripInteractor.Params(from)).getOrThrow()
+
+        assertEquals(listOf(true, true), calls.map { it.allNetworks })
+    }
 
     @Test
     fun `the plan carries the start's street and town`() = runBlocking<Unit> {

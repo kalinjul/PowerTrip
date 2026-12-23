@@ -65,6 +65,7 @@ class TripViewModelTest {
     private var plannedSoc: Double? = null
     private var plannedFrom: LatLon? = null
     private var plans = 0
+    private var plannedAllNetworks: Boolean? = null
     private var outcome: () -> TripPlanResult = { TripPlanResult.Planned(plan()) }
 
     private fun plan() = TripPlan(
@@ -85,8 +86,10 @@ class TripViewModelTest {
             arrivalSocPercent: Double,
             filters: ChargeFilters,
             networks: NetworkPreferences,
+            allNetworks: Boolean,
         ): TripPlanResult {
             plans++
+            plannedAllNetworks = allNetworks
             plannedSoc = startSocPercent
             plannedFrom = from
             return outcome()
@@ -205,6 +208,26 @@ class TripViewModelTest {
 
         withTimeout(5_000) { viewModel.uiState.first { it is TripUiState.Planned } }
         assertEquals(60.0, plannedSoc)
+    }
+
+    @Test
+    fun `a gap in the driver's networks plans again with all networks on request`() = runBlocking {
+        outcome = { TripPlanResult.NoChargerInReach(afterKm = 120.0, ownNetworksOnly = true) }
+        val feature = feature(carSoc = null)
+        vehicles.setVehicle(VehicleProfile("Testwagen", 77.0, 18.0, setOf(ConnectorType.CCS2)))
+        feature.start()
+        feature.locate()
+        val viewModel = viewModel(feature)
+        viewModel.plan(muenchen)
+        val state = withTimeout(5_000) { viewModel.uiState.first { it is TripUiState.Unreachable } } as TripUiState.Unreachable
+        assertEquals(UnreachableTrip.NoCharger(afterKm = 120.0, ownNetworksOnly = true), state.why)
+        assertEquals(false, plannedAllNetworks)
+        outcome = { TripPlanResult.Planned(plan()) }
+
+        viewModel.onPlanWithAllNetworks()
+
+        withTimeout(5_000) { viewModel.uiState.first { it is TripUiState.Planned } }
+        assertEquals(true, plannedAllNetworks)
     }
 
     @Test

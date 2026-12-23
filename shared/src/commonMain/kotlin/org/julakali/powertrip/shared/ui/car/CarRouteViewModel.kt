@@ -125,20 +125,33 @@ class CarRouteViewModel(
         viewModelScope.launch { replan(fix, socPercent.toDouble(), storeSoc = true) }
     }
 
-    private suspend fun replan(fix: Fix, socPercent: Double?, storeSoc: Boolean) {
+    /** The plan had a gap only other networks could close: plans again with all of them. */
+    fun onPlanWithAllNetworks() {
+        val fix = feature.currentFix.value ?: return
+        viewModelScope.launch {
+            if (activeRoute) {
+                replan(fix, socPercent = feature.currentEnergy.value?.socPercent, storeSoc = false, allNetworks = true)
+            } else {
+                plan(fix, allNetworks = true)
+            }
+        }
+    }
+
+    private suspend fun replan(fix: Fix, socPercent: Double?, storeSoc: Boolean, allNetworks: Boolean = false) {
         val result = replanCommittedTrip(
-            ReplanCommittedTripInteractor.Params(from = fix.position, socPercent = socPercent, storeSoc = storeSoc),
+            ReplanCommittedTripInteractor.Params(from = fix.position, socPercent = socPercent, storeSoc = storeSoc, allNetworks = allNetworks),
         ).getOrDefault(TripPlanResult.NoRoute)
         failure.value = result?.takeUnless { it is TripPlanResult.Planned }
     }
 
-    private suspend fun plan(fix: Fix) {
+    private suspend fun plan(fix: Fix, allNetworks: Boolean = false) {
         val result = planTrip(
             PlanTripInteractor.Params(
                 from = fix.position,
                 destination = destination,
                 startSocPercent = feature.currentEnergy.value?.socPercent,
                 start = StartChoice.CurrentPosition,
+                allNetworks = allNetworks,
             ),
         ).getOrDefault(TripPlanResult.NoRoute)
         failure.value = result?.takeUnless { it is TripPlanResult.Planned }

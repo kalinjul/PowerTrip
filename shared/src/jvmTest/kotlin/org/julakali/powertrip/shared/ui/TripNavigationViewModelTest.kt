@@ -102,6 +102,7 @@ class TripNavigationViewModelTest {
             arrivalSocPercent: Double,
             filters: ChargeFilters,
             networks: NetworkPreferences,
+            allNetworks: Boolean,
         ): TripPlanResult {
             plannedFrom = from
             plannedSoc = startSocPercent

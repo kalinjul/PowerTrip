@@ -20,6 +20,8 @@ import org.robolectric.RobolectricTestRunner
 import org.julakali.powertrip.shared.resources.Res
 import org.julakali.powertrip.shared.resources.plan_failed_no_charger
 import org.julakali.powertrip.shared.resources.plan_failed_no_charger_at_start
+import org.julakali.powertrip.shared.resources.plan_failed_no_charger_own_networks
+import org.julakali.powertrip.shared.resources.plan_with_all_networks
 import org.julakali.powertrip.shared.resources.plan_failed_no_connection
 import org.julakali.powertrip.shared.resources.plan_failed_no_route
 import org.julakali.powertrip.shared.resources.garage_percent
@@ -34,6 +36,7 @@ class UnreachableTripContentTest {
     private var editStart = false
     private var editArrival = false
     private var editPlace = false
+    private var allNetworks = false
 
     private fun content(
         why: UnreachableTrip = UnreachableTrip.NoCharger(afterKm = 0.0),
@@ -42,6 +45,7 @@ class UnreachableTripContentTest {
         UnreachableTripContent(
             trip = TripUiState.Unreachable(Fixtures.plan.destination, why = why, startSocPercent = 5.0, start = start),
             onEditStart = { editPlace = true },
+            onPlanWithAllNetworks = { allNetworks = true },
             socEditing = SocEditing(
                 socInput = null,
                 arrivalSocInput = null,
@@ -82,6 +86,22 @@ class UnreachableTripContentTest {
         content(UnreachableTrip.NoCharger(afterKm = 120.0))
 
         compose.onNodeWithText(compose.string(Res.string.plan_failed_no_charger, 120)).assertIsDisplayed()
+    }
+
+    @Test
+    fun `a gap in the driver's networks says so and plans with all of them on a tap`() {
+        content(UnreachableTrip.NoCharger(afterKm = 120.0, ownNetworksOnly = true))
+
+        compose.onNodeWithText(compose.string(Res.string.plan_failed_no_charger_own_networks, 120)).assertIsDisplayed()
+        compose.onNodeWithText(compose.string(Res.string.plan_with_all_networks)).performClick()
+        assertTrue(allNetworks)
+    }
+
+    @Test
+    fun `a gap no network closes offers no other networks`() {
+        content(UnreachableTrip.NoCharger(afterKm = 120.0))
+
+        compose.onNodeWithText(compose.string(Res.string.plan_with_all_networks)).assertDoesNotExist()
     }
 
     @Test

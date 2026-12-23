@@ -38,6 +38,8 @@ import org.julakali.powertrip.shared.resources.car_route_no_route
 import org.julakali.powertrip.shared.resources.car_route_no_vehicle
 import org.julakali.powertrip.shared.resources.car_route_send_all
 import org.julakali.powertrip.shared.resources.car_route_stop_missing
+import org.julakali.powertrip.shared.resources.car_route_no_charger_own_networks
+import org.julakali.powertrip.shared.resources.plan_all_networks_action
 import org.julakali.powertrip.shared.resources.car_route_send_all_hint
 import org.julakali.powertrip.shared.resources.car_soc_percent
 import org.julakali.powertrip.shared.Texts
@@ -96,6 +98,19 @@ class CarRouteScreenTest {
         val template = graph.templateFor(TripPlanResult.NoChargerInReach(afterKm = 312.4))
 
         assertEquals(string(Res.string.car_route_no_charger, ChargeStopFormatter.distanceLabel(312.4)), message(template))
+    }
+
+    @Test
+    fun `a gap in the driver's networks says so and plans with all of them on a tap`() {
+        val graph = graph()
+        graph.withVehicle()
+
+        val template = graph.templateFor(TripPlanResult.NoChargerInReach(afterKm = 312.4, ownNetworksOnly = true)) as MessageTemplate
+
+        assertEquals(string(Res.string.car_route_no_charger_own_networks, ChargeStopFormatter.distanceLabel(312.4)), message(template))
+        val allNetworks = template.actions.single { it.title.toString() == string(Res.string.plan_all_networks_action) }
+        click(allNetworks)
+        assertEquals(listOf(false, true), graph.planner.allNetworks)
     }
 
     @Test

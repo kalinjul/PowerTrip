@@ -31,6 +31,7 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material.icons.filled.Navigation
 import org.julakali.powertrip.shared.resources.nav_start
 import androidx.compose.material3.Text
@@ -67,6 +68,7 @@ import org.julakali.powertrip.shared.domain.Destination
 import org.julakali.powertrip.shared.domain.PlannedStop
 import org.julakali.powertrip.shared.domain.TripLeg
 import org.julakali.powertrip.shared.domain.TripPlan
+import org.julakali.powertrip.shared.domain.UnreachableTrip
 import java.time.Instant
 import java.time.LocalTime
 import java.time.ZoneId
@@ -74,6 +76,7 @@ import java.time.format.DateTimeFormatter
 import kotlin.math.roundToInt
 import org.julakali.powertrip.shared.resources.Res
 import org.julakali.powertrip.shared.resources.trip_unreachable_summary
+import org.julakali.powertrip.shared.resources.plan_with_all_networks
 import org.julakali.powertrip.shared.ui.TripUiState
 import org.julakali.powertrip.shared.resources.garage_arrival_sheet_hint
 import org.julakali.powertrip.shared.resources.garage_arrival_title
@@ -628,6 +631,7 @@ fun UnreachableTripContent(
     socEditing: SocEditing,
     modifier: Modifier = Modifier,
     onEditStart: (() -> Unit)? = null,
+    onPlanWithAllNetworks: () -> Unit = {},
 ) {
     SocEditors(socEditing)
     // The sheet stays at its peek here, so a large font scrolls instead of cutting the destination off.
@@ -658,6 +662,14 @@ fun UnreachableTripContent(
                 color = MaterialTheme.colorScheme.error,
                 modifier = Modifier.padding(start = MARKER_GAP),
             )
+        }
+        if ((trip.why as? UnreachableTrip.NoCharger)?.ownNetworksOnly == true) {
+            OutlinedButton(
+                onClick = onPlanWithAllNetworks,
+                modifier = Modifier.padding(start = CARD_PADDING + MARKER_SIZE + MARKER_GAP, bottom = 6.dp),
+            ) {
+                Text(stringResource(Res.string.plan_with_all_networks))
+            }
         }
         EndRow(
             title = trip.destination.name,

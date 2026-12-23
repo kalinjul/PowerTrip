@@ -40,6 +40,23 @@ within 100 km; each group is capped at the nearest 30. A charger that is
 out of order is never listed, and neither are the trip's own planned
 stops: the trip goes there anyway.
 
+## Planning a trip
+
+`PlanTripInteractor`, `ReplanCommittedTripInteractor`, `TripPlanner`.
+
+```mermaid
+flowchart TD
+    plan([Plan to a destination]) --> fetch[Fetch route and fast chargers<br/>of the driver's networks, 3 km wide<br/>Stöbermodus or no networks picked: all]
+    fetch --> gap{Stops reach<br/>the destination?}
+    gap -- yes --> planned([Plan])
+    gap -- "no, only the driver's<br/>networks were fetched" --> own[None of your networks has a<br/>charger in reach after km X<br/>+ Plan with all networks]
+    gap -- "no, all were fetched" --> none([No fast charger in reach after km X])
+    own -- tapped --> all[Fetch every network; another network<br/>is a stop only where the<br/>driver's own can't get through]
+    all --> gap2{Stops reach<br/>the destination?}
+    gap2 -- yes --> sticky([Plan; re-plans to this destination,<br/>and of the trip once started,<br/>keep all networks])
+    gap2 -- no --> none
+```
+
 ## Driving a trip
 
 `TripNavigationViewModel`, `ReplanCommittedTripInteractor`, `TripPlanner`.

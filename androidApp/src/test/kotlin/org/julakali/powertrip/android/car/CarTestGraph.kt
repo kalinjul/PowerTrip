@@ -150,6 +150,9 @@ class CarTestGraph(
         /** Every start level the planner was asked with. */
         val startLevels = mutableListOf<Double>()
 
+        /** Whether each plan asked for all networks. */
+        val allNetworks = mutableListOf<Boolean>()
+
         override suspend fun plan(
             from: LatLon,
             destination: Destination,
@@ -158,9 +161,11 @@ class CarTestGraph(
             arrivalSocPercent: Double,
             filters: ChargeFilters,
             networks: NetworkPreferences,
+            allNetworks: Boolean,
         ): TripPlanResult {
             gate?.withLock { }
             startLevels += startSocPercent
+            this.allNetworks += allNetworks
             return result
         }
     }

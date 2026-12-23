@@ -40,6 +40,7 @@
     <string name="car_route_no_vehicle">Kein Fahrzeugprofil. Bitte am Telefon in der Garage anlegen.</string>
     <string name="car_route_no_route">Keine Route zum Ziel gefunden.</string>
     <string name="car_route_no_charger">Nach %1$s kein erreichbarer Schnelllader mehr auf der Strecke.</string>
+    <string name="car_route_no_charger_own_networks">Nach %1$s hat keins deiner Netze einen erreichbaren Schnelllader auf der Strecke.</string>
     <string name="car_route_direct">Keine Ladestopps nötig — das Ziel ist ohne Laden erreichbar.</string>
 
     <string name="car_now_loading">Ladesäulen werden gesucht …</string>
@@ -222,6 +223,10 @@
     <string name="plan_failed_no_connection">Keine Verbindung zum Server.</string>
     <string name="plan_failed_no_charger">Nach km %1$d ist kein Schnelllader mehr erreichbar.</string>
     <string name="plan_failed_no_charger_at_start">Mit diesem Ladestand ist kein Schnelllader erreichbar.</string>
+    <string name="plan_failed_no_charger_own_networks">Nach km %1$d hat keins deiner Netze einen erreichbaren Schnelllader.</string>
+    <string name="plan_failed_no_charger_own_networks_at_start">Mit diesem Ladestand ist kein Schnelllader deiner Netze erreichbar.</string>
+    <string name="plan_with_all_networks">Mit allen Netzen planen</string>
+    <string name="plan_all_networks_action">Alle Netze</string>
 
     <!-- Phone: trip plan -->
     <string name="trip_summary_distance">%1$d km</string>

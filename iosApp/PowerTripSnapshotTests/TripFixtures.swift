@@ -77,6 +77,7 @@ extension Fixtures {
             arrivalSocPercent: 15,
             stopMinutes: 15,
             startAddress: "Feldstraße 66, Hamburg",
+            allNetworks: false,
             chargers: nil
         )
     }
