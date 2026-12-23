@@ -220,9 +220,21 @@ class ObserveChargeNowTest {
         preferences.setNetworks(onlyIonity)
         store.value = listOf(site("ionity", 300.0, 20.0).of("ionity"), site("shell", 300.0, 12.0).of("shell"))
 
-        observe(ChargeNowObserver.Params(here, along = route, stops = listOf(LatLon(here.lat + 100.0 / 111.19, here.lon))))
+        observe(ChargeNowObserver.Params(here, along = route, stops = listOf(site("stop", 300.0, 100.0))))
 
         assertEquals(listOf("shell", "ionity"), await { it != null }!!.candidates.map { it.site.id })
+    }
+
+    @Test
+    fun `the trip's own stops are not offered again`() = runBlocking {
+        preferences.setNetworks(onlyIonity)
+        val stop = site("stop", 300.0, 12.0).of("ionity")
+        store.value = listOf(stop, site("other", 300.0, 14.0).of("ionity"))
+
+        observe(ChargeNowObserver.Params(here, along = route, stops = listOf(stop)))
+
+        val result = await { it != null }!!
+        assertEquals(listOf("other"), (result.candidates + result.more).map { it.site.id })
     }
 
     @Test

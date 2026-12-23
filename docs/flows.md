@@ -36,7 +36,8 @@ most 40 km, and never more than half of what is left to the next stop. The
 trip's start counts as a stop, and so does the destination. Chargers count
 when they lie ahead, within 3 km of the route line as the crow flies, and
 within 100 km; each group is capped at the nearest 30. A charger that is
-out of order is never listed.
+out of order is never listed, and neither are the trip's own planned
+stops: the trip goes there anyway.
 
 ## Driving a trip
 

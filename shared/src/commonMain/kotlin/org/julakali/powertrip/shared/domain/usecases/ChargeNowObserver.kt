@@ -3,6 +3,7 @@ package org.julakali.powertrip.shared.domain.usecases
 import org.julakali.powertrip.shared.domain.AppCoroutineDispatchers
 import org.julakali.powertrip.shared.domain.ChargeNowRanker
 import org.julakali.powertrip.shared.domain.ChargeNowResult
+import org.julakali.powertrip.shared.domain.ChargeSite
 import org.julakali.powertrip.shared.domain.RouteChargers
 import org.julakali.powertrip.shared.domain.ChargePointStatusRepository
 import org.julakali.powertrip.shared.domain.LatLon
@@ -44,7 +45,7 @@ class ChargeNowObserver(
     data class Params(
         val position: LatLon?,
         val along: Route? = null,
-        val stops: List<LatLon> = emptyList(),
+        val stops: List<ChargeSite> = emptyList(),
         val chargers: RouteChargers? = null,
     )
 

@@ -28,7 +28,7 @@ class RefreshChargeNowInteractor(
     data class Params(
         val position: LatLon,
         val along: Route? = null,
-        val stops: List<LatLon> = emptyList(),
+        val stops: List<ChargeSite> = emptyList(),
         val chargers: RouteChargers? = null,
     )
 

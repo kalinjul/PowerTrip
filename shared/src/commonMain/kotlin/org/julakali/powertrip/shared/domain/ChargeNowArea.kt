@@ -51,7 +51,13 @@ internal fun chargeNowReachKm(sectionKm: Double, remainingKm: Double): Double =
  * The stretch of [route] ahead of [driver], and how far along it a place lies.
  * [stops] are the trip's charging stops; the route's end is the last one.
  */
-internal class RouteAhead(route: Route, private val driver: LatLon, stops: List<LatLon> = emptyList()) {
+internal class RouteAhead(route: Route, private val driver: LatLon, stops: List<ChargeSite> = emptyList()) {
+
+    private val stopIds = stops.mapTo(HashSet()) { it.id }
+
+    /** The trip goes there anyway. */
+    fun isStop(site: ChargeSite): Boolean = site.id in stopIds
+
 
     private val points: List<LatLon>
     private val kmAt: List<Double>
@@ -75,7 +81,7 @@ internal class RouteAhead(route: Route, private val driver: LatLon, stops: List<
 
         val whole = Measured(all)
         val here = whole.kmOf(driver)
-        val stopsKm = stops.map(whole::kmOf).sorted()
+        val stopsKm = stops.map { whole.kmOf(it.position) }.sorted()
         val sectionStart = stopsKm.lastOrNull { it <= here + STOP_REACHED_KM } ?: 0.0
         val sectionEnd = stopsKm.firstOrNull { it > here + STOP_REACHED_KM } ?: whole.lengthKm
         reachKm = chargeNowReachKm(sectionKm = sectionEnd - sectionStart, remainingKm = sectionEnd - here)
@@ -130,6 +136,7 @@ internal class RouteAhead(route: Route, private val driver: LatLon, stops: List<
 /**
  * The sites "charge now" ranks from during a drive: the next ones of the driver's networks along
  * the route, and the stored ones of any network within [RouteAhead.reachKm], each capped.
+ * The trip's own stops are not among them.
  * [planned] are the trip plan's chargers; without them the store has to do for the driver's networks too.
  */
 internal fun SiteRepository.chargeNowSlice(
@@ -140,7 +147,8 @@ internal fun SiteRepository.chargeNowSlice(
 ): Flow<List<ChargeSite>> {
     val box = ahead.area?.boundingBox ?: return flowOf(emptyList())
     fun List<ChargeSite>.nextAhead(withinKm: Double = CHARGE_NOW_AHEAD_KM) =
-        mapNotNull { site -> ahead.kmTo(site.position)?.takeIf { it <= withinKm }?.let { site to it } }.sortedBy { it.second }.take(CHARGE_NOW_SLICE).map { it.first }
+        filterNot(ahead::isStop).mapNotNull { site -> ahead.kmTo(site.position)?.takeIf { it <= withinKm }?.let { site to it } }
+            .sortedBy { it.second }.take(CHARGE_NOW_SLICE).map { it.first }
 
     val anyNetwork = MapFilter(NetworkPreferences(), minPowerKw = filters.minPowerKw, slowMode = filters.slowMode)
     if (filters.slowMode) return storedSitesIn(box, anyNetwork).map { it.nextAhead() }

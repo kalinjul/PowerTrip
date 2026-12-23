@@ -117,7 +117,7 @@ class ChargeNowViewModel(
     fun onSheetOpenedWhileDriving() = openSheet(along = trips.state.value.committed?.plan)
 
     private fun openSheet(along: TripPlan?) {
-        val stops = along?.stops.orEmpty().map { it.site.position }
+        val stops = along?.stops.orEmpty().map { it.site }
         val position = feature.currentFix.value?.position
         alongRoute.value = along != null
         openedAt = position
