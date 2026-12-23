@@ -67,7 +67,7 @@ flowchart TD
     lvlPlan --> replan
     replan --> ok{Plan came back?}
     ok -- yes --> fresh[New plan replaces the old one,<br/>with the chargers its route came with]
-    ok -- no --> old[The old plan's remaining stops stay]
+    ok -- no --> old[The old plan's remaining stops stay;<br/>the level planned from is stored all the same]
     fresh --> guide
     old --> guide
 ```
