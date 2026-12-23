@@ -18,6 +18,10 @@ data class ChargeNowResult(
     val relaxed: List<RelaxedFilter>,
     /** Everything DC-qualified that missed the top spots, nearest first — the expanded sheet scrolls on. */
     val more: List<ChargeNowCandidate> = emptyList(),
+    /** During a drive: how far ahead [candidates] reach; `null` around a position. */
+    val reachKm: Double? = null,
+    /** During a drive: [more] holds only the driver's networks. */
+    val moreOwnNetworks: Boolean = false,
 ) {
     val isEmpty: Boolean get() = candidates.isEmpty() && more.isEmpty()
 
@@ -81,8 +85,10 @@ object ChargeNowRanker {
     }
 
     /**
-     * During a drive, in the order the route passes them, full ones included: the driver's networks
-     * as far as [reachKm], the rest of them after. With none of them free that near, every network counts.
+     * During a drive, at least [MAX_RESULTS] where there are that many: the driver's networks within
+     * [reachKm] in the order the route passes them, filled up from other networks within reach, and
+     * past the reach from the driver's networks further on; those follow in [ChargeNowResult.more].
+     * A full charger counts: the driver may well wait. [ChargeNowResult.relaxed] says other networks were wanted.
      */
     fun rankOnRoute(
         sites: List<ChargeSite>,
@@ -94,15 +100,17 @@ object ChargeNowRanker {
     ): ChargeNowResult {
         val all = candidates(sites, filters, availability, kmAhead).sortedBy { it.distanceKm }
         val picky = networks.isActive && !filters.slowMode
-        val wanted = if (picky) all.filter { networks.allowsSite(it.site) } else all
-        val near = if (picky) wanted.filter { it.distanceKm <= reachKm } else wanted
-        val widened = picky && near.all { it.isFull }
-        val listed = if (widened) all else wanted
-        val hits = (if (widened) all else near).take(MAX_RESULTS)
+        val own = if (picky) all.filter { networks.allowsSite(it.site) } else all
+        val (ownNear, ownFurther) = own.partition { it.distanceKm <= reachKm }
+        val othersWanted = picky && ownNear.size < MAX_RESULTS
+        val fill = if (othersWanted) (all - own.toSet()).filter { it.distanceKm <= reachKm }.take(MAX_RESULTS - ownNear.size) else emptyList()
+        val pastReach = ownFurther.take((MAX_RESULTS - ownNear.size - fill.size).coerceAtLeast(0))
         return ChargeNowResult(
-            candidates = hits,
-            relaxed = if (widened) listOf(RelaxedFilter.NETWORKS) else emptyList(),
-            more = listed - hits.toSet(),
+            candidates = ownNear + fill + pastReach,
+            relaxed = if (othersWanted) listOf(RelaxedFilter.NETWORKS) else emptyList(),
+            more = ownFurther.drop(pastReach.size),
+            reachKm = reachKm,
+            moreOwnNetworks = picky,
         )
     }
 

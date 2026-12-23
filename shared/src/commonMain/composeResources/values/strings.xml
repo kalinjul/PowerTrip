@@ -263,10 +263,10 @@
     <string name="plan_result_distance">%1$s km</string>
     <string name="cn_navigate">Start navigation to %1$s</string>
     <string name="cn_more">More nearby</string>
-    <string name="cn_subtitle_route">Next chargers on your route</string>
     <string name="cn_empty_route">No fast chargers on the next 100 km of your route.</string>
     <string name="cn_more_route">Further along</string>
-    <string name="cn_widened_route">No chargers of your networks are near enough, so other networks are shown too.</string>
+    <string name="cn_within_reach">Within reach · %1$s km</string>
+    <string name="cn_more_own_route">Your networks further along</string>
     <string name="cn_close">Close charge now</string>
 
     <!-- Phone: garage -->

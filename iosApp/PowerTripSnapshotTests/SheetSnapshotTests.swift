@@ -24,7 +24,9 @@ final class SheetSnapshotTests: XCTestCase {
         let result = ChargeNowResult(
             candidates: [Fixtures.candidate(Fixtures.ionity, km: 3.4), Fixtures.candidate(Fixtures.enbw, km: 7.9)],
             relaxed: [],
-            more: [Fixtures.candidate(Fixtures.aral, km: 12.1)]
+            more: [Fixtures.candidate(Fixtures.aral, km: 12.1)],
+            reachKm: nil,
+            moreOwnNetworks: false
         )
         assertLightAndDark(
             ChargeNowContent(state: ChargeNowUiStateReady(result: result), selectedSiteId: Fixtures.ionity.id, onNavigate: { _ in }, onOpen: { _ in })

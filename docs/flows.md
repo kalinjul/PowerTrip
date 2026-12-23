@@ -25,10 +25,10 @@ flowchart TD
     kept -- "no: app restarted or<br/>networks changed" --> fetchOwn[Fetch the driver's networks<br/>for the next 100 km of route]
     fetchOwn --> own
     own --> live[Fetch free points]
-    live --> near{One of them with a free point<br/>within reach?}
-    near -- yes --> normal[Top 3: the driver's networks within reach,<br/>full ones in their place<br/>Further along: the driver's networks beyond]
+    live --> near{At least 3 of them<br/>within reach?}
+    near -- yes --> normal[Within reach: the driver's networks there,<br/>full ones included, in route order<br/>Your networks further along: the rest]
     near -- "no, also when it turns out<br/>while the sheet is open" --> others[Fetch every network<br/>for the part of the route within reach]
-    others --> widened[One list in route order:<br/>every network within reach,<br/>then the driver's networks beyond<br/>Note: other networks are shown too]
+    others --> fill[Within reach: the driver's networks there,<br/>filled up to 3 from other networks there,<br/>then from the driver's next ones past the reach<br/>Your networks further along: the rest]
 ```
 
 **Reach** is 15 % of the section between two stops, at least 10 km and at

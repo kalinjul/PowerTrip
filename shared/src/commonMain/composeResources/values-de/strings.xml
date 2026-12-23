@@ -265,10 +265,10 @@
     <string name="plan_result_distance">%1$s km</string>
     <string name="cn_navigate">Navigation starten zu %1$s</string>
     <string name="cn_more">Mehr in der Nähe</string>
-    <string name="cn_subtitle_route">Nächste Ladestationen auf deiner Route</string>
     <string name="cn_empty_route">Keine Schnelllader auf den nächsten 100 km deiner Route.</string>
     <string name="cn_more_route">Weiter auf der Route</string>
-    <string name="cn_widened_route">Keine Ladestationen deiner Netzwerke sind nah genug, deshalb auch andere Netzwerke.</string>
+    <string name="cn_within_reach">In Reichweite · %1$s km</string>
+    <string name="cn_more_own_route">Deine Netzwerke weiter auf der Route</string>
     <string name="cn_close">Jetzt laden schließen</string>
 
     <!-- Phone: garage -->
