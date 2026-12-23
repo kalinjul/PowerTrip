@@ -43,9 +43,10 @@ private const val STOP_REACHED_KM = 1.0
 /**
  * How far ahead a charger of the driver's networks may lie before other networks get a look in:
  * a share of the section between two stops, but never past the middle of what is left of it.
+ * Close to the stop the middle gives way to the last 5 km, or all that is left of them.
  */
 internal fun chargeNowReachKm(sectionKm: Double, remainingKm: Double): Double =
-    minOf((sectionKm * 0.15).coerceIn(10.0, 40.0), remainingKm / 2)
+    minOf((sectionKm * 0.15).coerceIn(10.0, 40.0), maxOf(remainingKm / 2, minOf(5.0, remainingKm)))
 
 /**
  * The stretch of [route] ahead of [driver], and how far along it a place lies.

@@ -21,4 +21,10 @@ class ChargeNowReachTest {
         assertEquals(15.0, chargeNowReachKm(sectionKm = 200.0, remainingKm = 30.0))
         assertEquals(5.0, chargeNowReachKm(sectionKm = 60.0, remainingKm = 10.0))
     }
+
+    @Test
+    fun `close to the stop the reach stays 5 km, or what is left of them`() {
+        assertEquals(5.0, chargeNowReachKm(sectionKm = 200.0, remainingKm = 6.0))
+        assertEquals(2.0, chargeNowReachKm(sectionKm = 200.0, remainingKm = 2.0))
+    }
 }
