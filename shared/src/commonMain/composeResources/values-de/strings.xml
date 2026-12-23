@@ -40,6 +40,7 @@
     <string name="car_route_no_vehicle">Kein Fahrzeugprofil. Bitte am Telefon in der Garage anlegen.</string>
     <string name="car_route_no_route">Keine Route zum Ziel gefunden.</string>
     <string name="car_route_no_charger">Nach %1$s kein erreichbarer Schnelllader mehr auf der Strecke.</string>
+    <string name="car_route_no_charger_own_networks">Nach %1$s hat keins deiner Netze einen erreichbaren Schnelllader auf der Strecke.</string>
     <string name="car_route_direct">Keine Ladestopps nötig — das Ziel ist ohne Laden erreichbar.</string>
 
     <string name="car_now_loading">Ladesäulen werden gesucht …</string>
@@ -181,7 +182,7 @@
     <string name="drawer_networks">Netzwerke</string>
     <string name="drawer_mode">Modus</string>
     <string name="drawer_mode_info">Was bedeuten die Modi?</string>
-    <string name="drawer_mode_tooltip">Im Stöbermodus werden alle Ladenetze auf der Karte angezeigt und für die Routenplanung verwendet.\n\nDer AC-Modus ignoriert alle Filter und zeigt Lader unter 50 kW.\n\nBeide Modi verändern die Vorschläge im Jetzt Laden Menü.</string>
+    <string name="drawer_mode_tooltip">Im Stöbermodus werden alle Ladenetze auf der Karte angezeigt und für Routenplanung, Navigation und Jetzt Laden verwendet.\n\nDer AC-Modus ignoriert alle Filter und zeigt Lader unter 50 kW, auch in Jetzt Laden. Mit dem Start der Navigation schaltet er sich ab.</string>
     <string name="drawer_min_power">Mindestleistung</string>
     <string name="drawer_power_step">%1$d kW</string>
     <string name="drawer_about">Über PowerTrip</string>
@@ -222,6 +223,10 @@
     <string name="plan_failed_no_connection">Keine Verbindung zum Server.</string>
     <string name="plan_failed_no_charger">Nach km %1$d ist kein Schnelllader mehr erreichbar.</string>
     <string name="plan_failed_no_charger_at_start">Mit diesem Ladestand ist kein Schnelllader erreichbar.</string>
+    <string name="plan_failed_no_charger_own_networks">Nach km %1$d hat keins deiner Netze einen erreichbaren Schnelllader.</string>
+    <string name="plan_failed_no_charger_own_networks_at_start">Mit diesem Ladestand ist kein Schnelllader deiner Netze erreichbar.</string>
+    <string name="plan_with_all_networks">Mit allen Netzen planen</string>
+    <string name="plan_all_networks_action">Alle Netze</string>
 
     <!-- Phone: trip plan -->
     <string name="trip_summary_distance">%1$d km</string>
@@ -265,10 +270,10 @@
     <string name="plan_result_distance">%1$s km</string>
     <string name="cn_navigate">Navigation starten zu %1$s</string>
     <string name="cn_more">Mehr in der Nähe</string>
-    <string name="cn_subtitle_route">Nächste Ladestationen auf deiner Route</string>
     <string name="cn_empty_route">Keine Schnelllader auf den nächsten 100 km deiner Route.</string>
     <string name="cn_more_route">Weiter auf der Route</string>
-    <string name="cn_widened_route">Keine Ladestationen deiner Netzwerke sind nah genug, deshalb auch andere Netzwerke.</string>
+    <string name="cn_within_reach">In Reichweite · %1$s km</string>
+    <string name="cn_more_own_route">Deine Netzwerke weiter auf der Route</string>
     <string name="cn_close">Jetzt laden schließen</string>
 
     <!-- Phone: garage -->

@@ -39,12 +39,12 @@ final class TripSnapshotTests: XCTestCase {
     }
 
     func testNoChargerInReachPickedStart() {
-        let trip = Fixtures.unreachable(UnreachableTripNoCharger(afterKm: 0), start: Fixtures.hotel)
+        let trip = Fixtures.unreachable(UnreachableTripNoCharger(afterKm: 0, ownNetworksOnly: false), start: Fixtures.hotel)
         assertLightAndDark(sheet(trip, height: 290, startEditable: true), named: "trip")
     }
 
     func testNoChargerInReach() {
-        assertLightAndDark(sheet(Fixtures.unreachable(UnreachableTripNoCharger(afterKm: 0)), height: 290), named: "trip")
+        assertLightAndDark(sheet(Fixtures.unreachable(UnreachableTripNoCharger(afterKm: 0, ownNetworksOnly: false)), height: 290), named: "trip")
     }
 
     func testNoConnection() {

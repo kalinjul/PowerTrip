@@ -1,5 +1,6 @@
 package org.julakali.powertrip.shared.ui
 
+import org.julakali.powertrip.shared.domain.usecases.SwitchOffAcModeInteractor
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -98,6 +99,7 @@ class TripNavigationViewModel(
     private val restoreTrip: RestoreTripInteractor,
     private val time: TimeProvider,
     private val vehicles: VehicleRepository,
+    private val switchOffAcMode: SwitchOffAcModeInteractor,
 ) : ViewModel() {
 
     private data class Drive(
@@ -143,6 +145,11 @@ class TripNavigationViewModel(
 
     fun start() {
         drive.update { it.copy(started = trips.state.value.committed != null || it.detour != null) }
+        endAcMode()
+    }
+
+    private fun endAcMode() {
+        viewModelScope.launch { switchOffAcMode(Unit) }
     }
 
     /** How far guidance still has to the waypoint it drives to; `null` while it has no route. */
@@ -158,6 +165,7 @@ class TripNavigationViewModel(
             val headedThere = it.detour == null && trip?.plan?.stops?.getOrNull(it.passedOf(trip))?.site?.id == charger.id
             if (headedThere) it.copy(started = true) else it.copy(started = true, detour = charger, atStop = null)
         }
+        endAcMode()
     }
 
     /** Ends the drive and the trip with it. */

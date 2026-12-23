@@ -37,21 +37,25 @@ class PlanTripInteractor(
     /**
      * [from] is the current position, `null` without a fix. [startSocPercent]
      * plans with a charge level that isn't persisted; `null` takes the stored one.
+     * [allNetworks] sticks while the same destination is planned again.
      */
     data class Params(
         val from: LatLon?,
         val destination: Destination,
         val startSocPercent: Double? = null,
         val start: StartChoice = StartChoice.Keep,
+        val allNetworks: Boolean = false,
     )
 
     override suspend fun doWork(params: Params): TripPlanResult? {
         val start = trips.state.value.startFor(params.destination, params.start)
         val from = start?.place?.position ?: params.from ?: return null
+        val allNetworks = params.allNetworks || trips.state.value.planned?.takeIf { it.destination == params.destination }?.allNetworks == true
         val result = cancellableRunCatching {
             planner.planWithSettings(
                 vehicles, catalog, preferences, addresses, from, params.destination, params.startSocPercent, dispatchers.computation,
                 knownStartAddress = start?.place?.name,
+                allNetworks = allNetworks,
             )
         }.getOrDefault(TripPlanResult.NoConnection)
         val why = result.unreachable()

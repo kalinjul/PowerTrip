@@ -63,6 +63,7 @@ class ActiveRouteViewModelTest {
     private val trips = TripRepository()
     private var plannedFrom: LatLon? = null
     private var plannedSoc: Double? = null
+    private var plannedAllNetworks: Boolean? = null
     private var outcome: ((LatLon) -> TripPlanResult)? = null
 
     private fun plan(from: LatLon) = TripPlan(
@@ -83,9 +84,11 @@ class ActiveRouteViewModelTest {
             arrivalSocPercent: Double,
             filters: ChargeFilters,
             networks: NetworkPreferences,
+            allNetworks: Boolean,
         ): TripPlanResult {
             plannedFrom = from
             plannedSoc = startSocPercent
+            plannedAllNetworks = allNetworks
             return outcome?.invoke(from) ?: TripPlanResult.Planned(plan(from))
         }
     }
@@ -163,6 +166,19 @@ class ActiveRouteViewModelTest {
         assertEquals(60.0, stored.startSocPercent)
         assertEquals(42L, stored.committedAtEpochMillis)
         assertNull(trips.state.value.planned, "the re-plan is committed, not left on the home screen")
+    }
+
+    @Test
+    fun `a gap in the driver's networks re-plans with all networks on request`() = runBlocking {
+        commitFromHamburg()
+        feature.locate()
+        val viewModel = viewModel()
+        viewModel.uiState.first { it.trip != null }
+
+        viewModel.replanWithAllNetworks()
+
+        assertEquals(ActiveRouteEvent.Replanned, withTimeout(5_000) { viewModel.event.first { it != null } })
+        assertEquals(true, plannedAllNetworks)
     }
 
     @Test

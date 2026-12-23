@@ -40,6 +40,7 @@
     <string name="car_route_no_vehicle">No car profile. Add one in the garage on your phone.</string>
     <string name="car_route_no_route">No route to the destination found.</string>
     <string name="car_route_no_charger">No reachable fast charger on the route after %1$s.</string>
+    <string name="car_route_no_charger_own_networks">None of your networks has a reachable fast charger on the route after %1$s.</string>
     <string name="car_route_direct">No charging stops needed — you can reach the destination without charging.</string>
 
     <string name="car_now_loading">Looking for chargers…</string>
@@ -179,7 +180,7 @@
     <string name="drawer_networks">Networks</string>
     <string name="drawer_mode">Mode</string>
     <string name="drawer_mode_info">What do the modes do?</string>
-    <string name="drawer_mode_tooltip">Explore mode shows every charging network on the map and uses all of them for route planning.\n\nAC charging mode ignores all filters and shows chargers below 50 kW.\n\nBoth modes change the suggestions in Charge now.</string>
+    <string name="drawer_mode_tooltip">Explore mode shows every charging network on the map and uses all of them for route planning, navigation and Charge now.\n\nAC charging mode ignores all filters and shows chargers below 50 kW, in Charge now too. It switches off once navigation starts.</string>
     <string name="drawer_min_power">Minimum power</string>
     <string name="drawer_power_step">%1$d kW</string>
     <string name="drawer_about">About PowerTrip</string>
@@ -220,6 +221,10 @@
     <string name="plan_failed_no_connection">No connection to the server.</string>
     <string name="plan_failed_no_charger">No fast charger in reach after km %1$d.</string>
     <string name="plan_failed_no_charger_at_start">No fast charger in reach with this battery level.</string>
+    <string name="plan_failed_no_charger_own_networks">None of your networks has a fast charger in reach after km %1$d.</string>
+    <string name="plan_failed_no_charger_own_networks_at_start">None of your networks has a fast charger in reach with this battery level.</string>
+    <string name="plan_with_all_networks">Plan with all networks</string>
+    <string name="plan_all_networks_action">All networks</string>
 
     <!-- Phone: trip plan -->
     <string name="trip_summary_distance">%1$d km</string>
@@ -263,10 +268,10 @@
     <string name="plan_result_distance">%1$s km</string>
     <string name="cn_navigate">Start navigation to %1$s</string>
     <string name="cn_more">More nearby</string>
-    <string name="cn_subtitle_route">Next chargers on your route</string>
     <string name="cn_empty_route">No fast chargers on the next 100 km of your route.</string>
     <string name="cn_more_route">Further along</string>
-    <string name="cn_widened_route">No chargers of your networks are near enough, so other networks are shown too.</string>
+    <string name="cn_within_reach">Within reach · %1$s km</string>
+    <string name="cn_more_own_route">Your networks further along</string>
     <string name="cn_close">Close charge now</string>
 
     <!-- Phone: garage -->

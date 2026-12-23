@@ -171,6 +171,7 @@ class CarRedesignViewModelsTest {
                 arrivalSocPercent: Double,
                 filters: ChargeFilters,
                 networks: NetworkPreferences,
+                allNetworks: Boolean,
             ): TripPlanResult {
                 plannedWith.update { it + startSocPercent }
                 return TripPlanResult.Planned(plan)

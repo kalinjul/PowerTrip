@@ -44,6 +44,8 @@ import org.julakali.powertrip.shared.resources.car_route_charge
 import org.julakali.powertrip.shared.resources.car_route_direct
 import org.julakali.powertrip.shared.resources.car_route_navigate
 import org.julakali.powertrip.shared.resources.car_route_no_charger
+import org.julakali.powertrip.shared.resources.car_route_no_charger_own_networks
+import org.julakali.powertrip.shared.resources.plan_all_networks_action
 import org.julakali.powertrip.shared.resources.car_route_no_route
 import org.julakali.powertrip.shared.resources.plan_failed_no_connection
 import org.julakali.powertrip.shared.resources.car_route_no_vehicle
@@ -99,9 +101,11 @@ class CarRouteScreen(
         TripPlanResult.NoRoute -> messageTemplate(Texts.string(Res.string.car_route_no_route))
         TripPlanResult.NoConnection -> messageTemplate(Texts.string(Res.string.plan_failed_no_connection))
         is TripPlanResult.NoChargerInReach -> messageTemplate(
-            Texts.string(Res.string.car_route_no_charger,
+            Texts.string(
+                if (failure.ownNetworksOnly) Res.string.car_route_no_charger_own_networks else Res.string.car_route_no_charger,
                 ChargeStopFormatter.distanceLabel(failure.afterKm),
             ),
+            allNetworks = failure.ownNetworksOnly,
         )
     }
 
@@ -307,11 +311,17 @@ class CarRouteScreen(
             .addAction(chargeNowTitledAction())
             .build()
 
-    private fun messageTemplate(message: String): Template =
+    private fun messageTemplate(message: String, allNetworks: Boolean = false): Template =
         MessageTemplate.Builder(message)
             .setHeader(header())
+            .apply { if (allNetworks) addAction(allNetworksAction()) }
             .addAction(chargeNowTitledAction())
             .build()
+
+    private fun allNetworksAction(): Action = Action.Builder()
+        .setTitle(Texts.string(Res.string.plan_all_networks_action))
+        .setOnClickListener { viewModel.onPlanWithAllNetworks() }
+        .build()
 
     /** Body actions may carry titles — unlike the strip's icons. */
     private fun chargeNowTitledAction(): Action = Action.Builder()

@@ -34,14 +34,18 @@ class ReplanCommittedTripInteractor(
 
     /**
      * A [socPercent] is stored as the manual level unless [storeSoc] is false;
-     * `null` takes the stored one.
+     * `null` takes the stored one. A trip once planned with [allNetworks] keeps them.
      */
-    data class Params(val from: LatLon, val socPercent: Double? = null, val storeSoc: Boolean = true)
+    data class Params(val from: LatLon, val socPercent: Double? = null, val storeSoc: Boolean = true, val allNetworks: Boolean = false)
 
     override suspend fun doWork(params: Params): TripPlanResult? {
-        val destination = trips.state.value.committed?.plan?.destination ?: return null
+        val committed = trips.state.value.committed?.plan ?: return null
+        val destination = committed.destination
         params.socPercent?.takeIf { params.storeSoc }?.let { updateManualSoc(UpdateManualSocInteractor.Params(it)).getOrThrow() }
-        val result = planner.planWithSettings(vehicles, catalog, preferences, addresses, params.from, destination, params.socPercent, dispatchers.computation)
+        val result = planner.planWithSettings(
+            vehicles, catalog, preferences, addresses, params.from, destination, params.socPercent, dispatchers.computation,
+            allNetworks = params.allNetworks || committed.allNetworks,
+        )
         if (result is TripPlanResult.Planned) {
             val plannedWith = params.socPercent ?: vehicles.manualSocPercent.first()
             val trip = CommittedTrip(result.plan, plannedWith, time.nowMillis())

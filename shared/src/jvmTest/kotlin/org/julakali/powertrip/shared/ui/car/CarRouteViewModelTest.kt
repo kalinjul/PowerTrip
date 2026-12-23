@@ -66,6 +66,8 @@ class CarRouteViewModelTest {
     private var plannedSoc: Double? = null
     private var plans = 0
     private var plannedFrom: LatLon? = null
+    private var plannedAllNetworks: Boolean? = null
+    private var gapInOwnNetworks = false
 
     private fun plan(destination: Destination = muenchen) = TripPlan(
         route = Route(listOf(hamburg, destination.position), distanceKm = 776.0, durationMinutes = 470.0),
@@ -85,11 +87,14 @@ class CarRouteViewModelTest {
             arrivalSocPercent: Double,
             filters: ChargeFilters,
             networks: NetworkPreferences,
+            allNetworks: Boolean,
         ): TripPlanResult {
             plans++
             plannedSoc = startSocPercent
             plannedFrom = from
-            return TripPlanResult.Planned(plan(destination))
+            plannedAllNetworks = allNetworks
+            if (gapInOwnNetworks && !allNetworks) return TripPlanResult.NoChargerInReach(200.0, ownNetworksOnly = true)
+            return TripPlanResult.Planned(plan(destination).copy(allNetworks = allNetworks))
         }
     }
 
@@ -144,6 +149,35 @@ class CarRouteViewModelTest {
             CarRouteUiState.Failed(TripPlanResult.NoVehicle),
             viewModel.uiState.await { it is CarRouteUiState.Failed },
         )
+    }
+
+    @Test
+    fun `a gap in the driver's networks plans again with all networks on request`() = runBlocking<Unit> {
+        withVehicle()
+        gapInOwnNetworks = true
+        fixes.emit(Fix(hamburg, null, null, 0L))
+        val viewModel = viewModel()
+        viewModel.uiState.await { it is CarRouteUiState.Failed }
+
+        viewModel.onPlanWithAllNetworks()
+
+        viewModel.uiState.await { it is CarRouteUiState.Ready }
+        assertEquals(true, plannedAllNetworks)
+    }
+
+    @Test
+    fun `a gap in the active route's networks re-plans it with all networks on request`() = runBlocking<Unit> {
+        withVehicle()
+        gapInOwnNetworks = true
+        fixes.emit(Fix(hamburg, null, null, 0L))
+        CommitTripInteractor(trips) { 0L }(CommitTripInteractor.Params(plan(), startSocPercent = 50.0))
+        val viewModel = viewModel(activeRoute = true)
+        viewModel.onRefresh()
+        viewModel.uiState.await { it is CarRouteUiState.Failed }
+
+        viewModel.onPlanWithAllNetworks()
+
+        assertEquals(true, trips.state.await { it.committed?.committedAtEpochMillis == 9L }.committed?.plan?.allNetworks)
     }
 
     @Test

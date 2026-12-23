@@ -22,6 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import org.julakali.powertrip.shared.resources.plan_vehicle_missing_action
 import org.julakali.powertrip.shared.resources.plan_vehicle_missing
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarResult
 import org.julakali.powertrip.android.phone.components.garageActionVisuals
 import androidx.compose.material3.SnackbarHostState
@@ -47,12 +48,14 @@ import org.julakali.powertrip.shared.domain.PlannedStop
 import org.julakali.powertrip.shared.ui.ActiveRouteEvent
 import org.julakali.powertrip.shared.ui.ActiveRouteViewModel
 import org.julakali.powertrip.shared.ui.StopReached
+import org.julakali.powertrip.shared.domain.UnreachableTrip
 import org.koin.androidx.compose.koinViewModel
 import kotlin.math.roundToInt
 import org.julakali.powertrip.shared.resources.Res
 import org.julakali.powertrip.shared.resources.active_route_end
 import org.julakali.powertrip.shared.resources.nav_continue_here
 import org.julakali.powertrip.shared.resources.active_route_replanned
+import org.julakali.powertrip.shared.resources.plan_all_networks_action
 import org.julakali.powertrip.shared.resources.soc_dialog_car_silent
 import org.julakali.powertrip.shared.resources.soc_dialog_title
 import org.julakali.powertrip.shared.resources.trip_arr
@@ -85,7 +88,15 @@ fun ActiveRouteRoute(
         when (val current = event) {
             null -> return@LaunchedEffect
             ActiveRouteEvent.Replanned -> scope.launch { snackbar.showSnackbar(getString(Res.string.active_route_replanned)) }
-            is ActiveRouteEvent.ReplanFailed -> scope.launch { snackbar.showSnackbar(current.why.loadMessage()) }
+            is ActiveRouteEvent.ReplanFailed -> scope.launch {
+                val ownNetworksOnly = (current.why as? UnreachableTrip.NoCharger)?.ownNetworksOnly == true
+                val result = snackbar.showSnackbar(
+                    current.why.loadMessage(),
+                    actionLabel = if (ownNetworksOnly) getString(Res.string.plan_all_networks_action) else null,
+                    duration = if (ownNetworksOnly) SnackbarDuration.Long else SnackbarDuration.Short,
+                )
+                if (result == SnackbarResult.ActionPerformed) viewModel.replanWithAllNetworks()
+            }
             ActiveRouteEvent.VehicleMissing -> scope.launch {
                 val result = snackbar.showSnackbar(
                     garageActionVisuals(getString(Res.string.plan_vehicle_missing), getString(Res.string.plan_vehicle_missing_action)),

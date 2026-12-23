@@ -26,9 +26,9 @@ import org.julakali.powertrip.shared.domain.cancellableRunCatching
  *
  * Every choice is priced in minutes — charging along the curve, the stop
  * itself, the detour — and [ChargeStopOptimizer] finds the cheapest
- * combination exactly. Filters and network preferences are prices, not hard
- * limits: a charger outside them wins only when it saves more than its penalty,
- * so no leg is ever starved by a preference.
+ * combination exactly. Only the driver's networks are fetched unless
+ * `allNetworks` asks for every one; then another network only gets a stop
+ * where the driver's can't get the car through.
  */
 class TripPlanner(
     private val source: RouteSiteSource,
@@ -42,9 +42,11 @@ class TripPlanner(
         arrivalSocPercent: Double,
         filters: ChargeFilters,
         networks: NetworkPreferences,
+        allNetworks: Boolean,
     ): TripPlanResult {
+        val networkKeys = if (allNetworks) emptySet() else networks.selectedKeys()
         val alongRoute = cancellableRunCatching {
-            source.routeWithSites(from, destination.position, STOP_BUFFER_KM, networks.selectedKeys(), MIN_DC_POWER_KW)
+            source.routeWithSites(from, destination.position, STOP_BUFFER_KM, networkKeys, MIN_DC_POWER_KW)
         }
             .getOrElse { return TripPlanResult.NoConnection }
             ?: return TripPlanResult.NoRoute
@@ -89,7 +91,8 @@ class TripPlanner(
         )
 
         val found = when (val result = optimize()) {
-            is ChargeStopOptimizer.Result.Unreachable -> return TripPlanResult.NoChargerInReach(result.furthestKm)
+            is ChargeStopOptimizer.Result.Unreachable ->
+                return TripPlanResult.NoChargerInReach(result.furthestKm, ownNetworksOnly = networkKeys.isNotEmpty())
             is ChargeStopOptimizer.Result.Found -> result
         }
 
@@ -129,7 +132,8 @@ class TripPlanner(
                 chargeMinutes = stops.sumOf { it.chargeMinutes },
                 arrivalSocPercent = socAfter(consumption, route, vehicle, lastDeparture, lastKm, totalKm),
                 stopMinutes = stops.sumOf { it.stopMinutes },
-                chargers = RouteChargers(alongRoute.sites.map { it.site }, networks.selectedKeys()),
+                allNetworks = allNetworks,
+                chargers = RouteChargers(alongRoute.sites.map { it.site }, networkKeys),
             ),
         )
     }
@@ -144,7 +148,7 @@ class TripPlanner(
     /** What a stop at [candidate] costs besides charging, in minutes. */
     private fun fixedMinutes(candidate: Candidate, filters: ChargeFilters, networks: NetworkPreferences): Double {
         var minutes = STOP_OVERHEAD_MINUTES + 2.0 * candidate.detourKm / DETOUR_SPEED_KMH * 60.0
-        if (!networks.allowsSite(candidate.site)) minutes += NETWORK_PENALTY_MINUTES
+        if (!networks.allowsSite(candidate.site)) minutes += OTHER_NETWORK_PENALTY_MINUTES
         if (candidate.maxPowerKw < filters.minPowerKw) minutes += WEAK_CHARGER_PENALTY_MINUTES
         return minutes
     }
@@ -232,8 +236,8 @@ class TripPlanner(
         /** Leaving the road, parking, plugging in and paying — part of every stop's time. */
         const val STOP_OVERHEAD_MINUTES = 10.0
 
-        /** What a charger outside the preferred networks has to save before it is chosen. */
-        const val NETWORK_PENALTY_MINUTES = 15.0
+        /** More than any trip's charging, so a plan with fewer stops at other networks always wins. */
+        const val OTHER_NETWORK_PENALTY_MINUTES = 100_000.0
 
         /** The same for a charger below the driver's minimum power. */
         const val WEAK_CHARGER_PENALTY_MINUTES = 10.0

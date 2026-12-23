@@ -1,5 +1,7 @@
 package org.julakali.powertrip.shared.ui
 
+import org.julakali.powertrip.shared.domain.usecases.UpdateChargeFiltersInteractor
+import org.julakali.powertrip.shared.domain.usecases.SwitchOffAcModeInteractor
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.julakali.powertrip.shared.domain.EnergyState
 import org.julakali.powertrip.shared.domain.SoCSource
@@ -102,6 +104,7 @@ class TripNavigationViewModelTest {
             arrivalSocPercent: Double,
             filters: ChargeFilters,
             networks: NetworkPreferences,
+            allNetworks: Boolean,
         ): TripPlanResult {
             plannedFrom = from
             plannedSoc = startSocPercent
@@ -110,6 +113,7 @@ class TripNavigationViewModelTest {
     }
 
     private val carLevel = MutableStateFlow<EnergyState?>(null)
+    private val preferences = DataStorePreferencesRepository(InMemoryPreferencesDataStore())
 
     private val feature = ChargeStopsFeature(
         locationSource = object : LocationSource {
@@ -142,6 +146,7 @@ class TripNavigationViewModelTest {
             RestoreTripInteractor(trips),
             time = { 7L },
             vehicles = vehicles,
+            switchOffAcMode = SwitchOffAcModeInteractor(preferences, UpdateChargeFiltersInteractor(preferences)),
         ),
     )
 
@@ -155,6 +160,34 @@ class TripNavigationViewModelTest {
             it.start()
             it.uiState.await { state -> state.driving }
         }
+    }
+
+    @Test
+    fun `starting the drive switches AC mode off`() = runBlocking<Unit> {
+        preferences.setChargeFilters(ChargeFilters(slowMode = true))
+
+        drivingTwoStops()
+
+        withTimeout(5_000) { preferences.chargeFilters.first { !it.slowMode } }
+    }
+
+    @Test
+    fun `stöbermodus stays on for the drive`() = runBlocking<Unit> {
+        preferences.setNetworks(NetworkPreferences(onlyPreferred = false, preferredOperators = setOf("ionity")))
+
+        drivingTwoStops()
+
+        assertEquals(false, preferences.networks.first().onlyPreferred)
+    }
+
+    @Test
+    fun `driving to a picked charger switches AC mode off`() = runBlocking<Unit> {
+        preferences.setChargeFilters(ChargeFilters(slowMode = true))
+        val viewModel = viewModel()
+
+        viewModel.startTo(stop("picked", kassel, 0.0).site)
+
+        withTimeout(5_000) { preferences.chargeFilters.first { !it.slowMode } }
     }
 
     @Test

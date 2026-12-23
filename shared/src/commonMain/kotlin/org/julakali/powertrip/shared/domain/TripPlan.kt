@@ -80,7 +80,11 @@ internal object SiteReferenceSerializer : KSerializer<ChargeSite> {
 /** Every fast charger along a route, of the networks asked for; no [networkKeys] means of any. */
 data class RouteChargers(val sites: List<ChargeSite>, val networkKeys: Set<String>) {
     /** `null` when the driver has since chosen other networks. */
-    fun sitesFor(networks: NetworkPreferences): List<ChargeSite>? = sites.takeIf { networkKeys == networks.selectedKeys() }
+    fun sitesFor(networks: NetworkPreferences): List<ChargeSite>? = when {
+        networkKeys == networks.selectedKeys() -> sites
+        networkKeys.isEmpty() -> sites.filter(networks::allowsSite)
+        else -> null
+    }
 }
 
 @Serializable
@@ -94,6 +98,8 @@ data class TripPlan(
     val stopMinutes: Double = 0.0,
     /** e.g. "Feldstraße 66, Hamburg"; null when no address was found for the start. */
     val startAddress: String? = null,
+    /** The driver asked to plan beyond their networks; re-plans of this trip do the same. */
+    val allNetworks: Boolean = false,
     /** What the plan was made from; gone after a restart. */
     @Transient val chargers: RouteChargers? = null,
 ) {
@@ -146,14 +152,14 @@ sealed interface TripPlanResult {
     /** The route server could not be reached or failed. */
     data object NoConnection : TripPlanResult
 
-    /** A leg has no reachable fast charger. */
-    data class NoChargerInReach(val afterKm: Double) : TripPlanResult
+    /** A leg has no reachable fast charger; [ownNetworksOnly] when only the driver's networks were asked for. */
+    data class NoChargerInReach(val afterKm: Double, val ownNetworksOnly: Boolean = false) : TripPlanResult
 }
 
 /** Why no plan reached the destination. */
 sealed interface UnreachableTrip {
     /** [afterKm] is how far along the route any plan got, 0 when not even the first charger is in reach. */
-    data class NoCharger(val afterKm: Double) : UnreachableTrip
+    data class NoCharger(val afterKm: Double, val ownNetworksOnly: Boolean = false) : UnreachableTrip
     data object NoRoute : UnreachableTrip
     data object NoConnection : UnreachableTrip
 }
@@ -161,7 +167,7 @@ sealed interface UnreachableTrip {
 /** Why this is no plan; `null` for a plan, and for a missing car, which is not about the trip. */
 fun TripPlanResult.unreachable(): UnreachableTrip? = when (this) {
     is TripPlanResult.Planned, TripPlanResult.NoVehicle -> null
-    is TripPlanResult.NoChargerInReach -> UnreachableTrip.NoCharger(afterKm)
+    is TripPlanResult.NoChargerInReach -> UnreachableTrip.NoCharger(afterKm, ownNetworksOnly)
     TripPlanResult.NoRoute -> UnreachableTrip.NoRoute
     TripPlanResult.NoConnection -> UnreachableTrip.NoConnection
 }
@@ -176,6 +182,8 @@ interface TripPlanning {
         arrivalSocPercent: Double = DEFAULT_ARRIVAL_SOC_PERCENT,
         filters: ChargeFilters = ChargeFilters(),
         networks: NetworkPreferences = NetworkPreferences(),
+        /** Asks for every network; the driver's still win unless another saves real time. */
+        allNetworks: Boolean = false,
     ): TripPlanResult
 }
 
@@ -204,6 +212,7 @@ suspend fun TripPlanning.planWithSettings(
     startSocPercent: Double?,
     computation: CoroutineDispatcher,
     knownStartAddress: String? = null,
+    allNetworks: Boolean = false,
 ): TripPlanResult {
     val vehicle = vehicles.vehicle.first()?.withRoadLoadFrom(catalog.presets.first()) ?: return TripPlanResult.NoVehicle
     val soc = startSocPercent
@@ -219,7 +228,7 @@ suspend fun TripPlanning.planWithSettings(
             }?.startLine()
         }
         val result = withContext(computation) {
-            plan(from, destination, vehicle, soc, arrivalSoc, filters, networks)
+            plan(from, destination, vehicle, soc, arrivalSoc, filters, networks, allNetworks)
         }
         if (result is TripPlanResult.Planned) {
             TripPlanResult.Planned(result.plan.copy(startAddress = startAddress.await()))

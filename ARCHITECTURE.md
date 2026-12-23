@@ -393,8 +393,10 @@ path over (charger, departure level), swept in route order. Departure levels
 are whole percents plus, per charger, the level that finishes the trip
 exactly; arrival levels stay continuous. Each stop costs its charge time plus
 a fixed price — overhead, the detour both ways, and penalties for a charger
-outside the preferred networks or below the minimum power. Preferences are
-prices, not filters, so a leg is never starved by one. Driving time is the
+outside the preferred networks or below the minimum power. Only the driver's
+networks are fetched, so a gap among them fails the plan and says so; planning
+again with all networks fetches every one, and the other networks' penalty
+outweighs any trip's charging, so they only fill the gap. Driving time is the
 same for every plan and is left out of the search.
 
 The accepted power is `min(sitePower, dcPeak, usableBatteryKwh × 2.5)`. The

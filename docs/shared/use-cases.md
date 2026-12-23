@@ -20,10 +20,10 @@ class RouteToChargerInteractor : Interactor<Params, Route?>                // th
 
 // Trips
 class DestinationSearchObserver : SubjectInteractor<Params, DestinationSearch>
-class PlanTripInteractor : Interactor<Params, TripPlanResult?>              // sets destination, planned trip and its start; null without a start or a fix
+class PlanTripInteractor : Interactor<Params, TripPlanResult?>              // sets destination, planned trip and its start; null without a start or a fix; Params.allNetworks sticks while the same destination is planned again
 class ReplanWithArrivalSocInteractor : Interactor<Params, TripPlanResult?>  // stores the level, re-plans the planned trip
 class CommitTripInteractor : Interactor<Params, CommittedTrip>             // "An Maps senden" makes the plan the active route
-class ReplanCommittedTripInteractor : Interactor<Params, TripPlanResult?>  // plans the active route anew and commits it
+class ReplanCommittedTripInteractor : Interactor<Params, TripPlanResult?>  // plans the active route anew and commits it; a trip planned with all networks keeps them
 class DismissPlannedTripInteractor : Interactor<Unit, Unit>
 class EndTripInteractor : Interactor<Unit, Unit>
 class RestoreTripInteractor : Interactor<CommittedTrip, Unit>              // "Undo" after ending: the trip is active again as it was

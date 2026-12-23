@@ -37,6 +37,7 @@ class FakeRouteSiteSource(
             route = route,
             sites = sites
                 .filter { site -> site.connectors.any { it.maxPowerKw >= minPowerKw } }
+                .filter { site -> networkKeys.isEmpty() || site.networkKey in networkKeys }
                 .map { site ->
                     val projection = measure.project(site.position)
                     RouteSite(site, projection.kmFromStart, projection.distanceKm)

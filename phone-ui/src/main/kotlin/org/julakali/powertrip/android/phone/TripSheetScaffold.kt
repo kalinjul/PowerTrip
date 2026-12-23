@@ -130,7 +130,11 @@ fun TripSheetScaffold(
                         when (trip) {
                             is TripUiState.Unreachable -> {
                                 UnreachableTripSummary(onReplan = onReplan)
-                                UnreachableTripContent(trip, socEditing, Modifier.weight(1f), onEditStart = onEditStart)
+                                UnreachableTripContent(
+                                    trip, socEditing, Modifier.weight(1f),
+                                    onEditStart = onEditStart,
+                                    onPlanWithAllNetworks = viewModel::onPlanWithAllNetworks,
+                                )
                             }
                             is TripUiState.Planned -> {
                                 TripSummary(trip.plan, onReplan = onReplan.takeUnless { trip.startsElsewhere })

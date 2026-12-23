@@ -189,14 +189,20 @@ class TripViewModel(
         plan(destination, start = place?.let(StartChoice::Place) ?: StartChoice.CurrentPosition)
     }
 
-    private fun plan(destination: Destination, socPercent: Double? = null, start: StartChoice) {
+    /** The trip had a gap only other networks could close: plans it again with all of them. */
+    fun onPlanWithAllNetworks() {
+        val destination = trips.state.value.currentDestination ?: return
+        plan(destination, start = StartChoice.Keep, allNetworks = true)
+    }
+
+    private fun plan(destination: Destination, socPercent: Double? = null, start: StartChoice, allNetworks: Boolean = false) {
         val from = feature.currentFix.value?.position
         // A new plan starts with closed editors.
         resetEditing()
         viewModelScope.launch {
             // Persisted alongside, so the plan starts at once.
             launch { socPercent?.let { updateManualSoc(UpdateManualSocInteractor.Params(it)) } }
-            planTrip(PlanTripInteractor.Params(from, destination, startSocPercent = socPercent, start = start))
+            planTrip(PlanTripInteractor.Params(from, destination, startSocPercent = socPercent, start = start, allNetworks = allNetworks))
                 .onSuccess { result -> result?.let(::onPlanned) }
                 .onFailure { events.value = TripEvent.NoConnection }
         }

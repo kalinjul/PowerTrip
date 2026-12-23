@@ -162,6 +162,7 @@ class TripLifecycleInteractorsTest {
             arrivalSocPercent: Double,
             filters: ChargeFilters,
             networks: NetworkPreferences,
+            allNetworks: Boolean,
         ): TripPlanResult = result
     }
 

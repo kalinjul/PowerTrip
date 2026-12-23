@@ -52,6 +52,7 @@ class TripStartTest {
             arrivalSocPercent: Double,
             filters: ChargeFilters,
             networks: NetworkPreferences,
+            allNetworks: Boolean,
         ): TripPlanResult {
             origins += from
             return TripPlanResult.Planned(

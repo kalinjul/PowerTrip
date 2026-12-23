@@ -22,10 +22,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.julakali.powertrip.shared.resources.Res
 import org.julakali.powertrip.shared.resources.cn_navigate
-import org.julakali.powertrip.shared.resources.cn_subtitle_route
-import org.julakali.powertrip.shared.resources.cn_more_route
-import org.julakali.powertrip.shared.resources.cn_widened_route
-import org.julakali.powertrip.shared.domain.RelaxedFilter
+import org.julakali.powertrip.shared.resources.cn_within_reach
+import org.julakali.powertrip.shared.resources.cn_more_own_route
 import org.julakali.powertrip.shared.resources.fmt_available_of
 import org.julakali.powertrip.shared.domain.SiteAvailability
 import androidx.compose.ui.test.assertIsDisplayed
@@ -55,11 +53,13 @@ class ChargeNowSheetLazinessTest {
     ).fetchSemanticsNodes().size
 
     @Test
-    fun `a card says how many points are free, and the list says it follows the route`() {
+    fun `a card says how many points are free, and the list says how far it reaches and what follows`() {
         val result = ChargeNowResult(
             candidates = listOf(candidate(1).copy(availability = SiteAvailability.Live(free = 2, total = 4))),
             relaxed = emptyList(),
             more = listOf(candidate(2).copy(availability = SiteAvailability.Live(free = 0, total = 4))),
+            reachKm = 18.4,
+            moreOwnNetworks = true,
         )
         compose.setThemedContent {
             Box(Modifier.height(600.dp)) {
@@ -68,21 +68,8 @@ class ChargeNowSheetLazinessTest {
         }
         compose.onNodeWithText(compose.string(Res.string.fmt_available_of, 2, 4)).assertIsDisplayed()
         compose.onNodeWithText(compose.string(Res.string.fmt_available_of, 0, 4)).assertIsDisplayed()
-        compose.onNodeWithText(compose.string(Res.string.cn_subtitle_route)).assertIsDisplayed()
-    }
-
-    @Test
-    fun `on a route with other networks let in, the list says why and stays one list`() {
-        val result = ChargeNowResult(candidates = listOf(candidate(1)), relaxed = listOf(RelaxedFilter.NETWORKS), more = listOf(candidate(2)))
-        compose.setThemedContent {
-            Box(Modifier.height(600.dp)) {
-                ChargeNowSheetContent(ChargeNowUiState.Ready(result), selectedSiteId = null, onNavigate = {}, onOpen = {}, onClose = {}, alongRoute = true)
-            }
-        }
-        compose.onNodeWithText(compose.string(Res.string.cn_subtitle_route)).assertIsDisplayed()
-        compose.onNodeWithText(compose.string(Res.string.cn_widened_route)).assertIsDisplayed()
-        compose.onNodeWithText(compose.string(Res.string.cn_more_route)).assertDoesNotExist()
-        assertTrue(composedCards() == 2)
+        compose.onNodeWithText(compose.string(Res.string.cn_within_reach, "18")).assertIsDisplayed()
+        compose.onNodeWithText(compose.string(Res.string.cn_more_own_route).uppercase()).assertIsDisplayed()
     }
 
     @Test
