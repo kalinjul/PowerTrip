@@ -11,7 +11,7 @@ class ChargeNowReachTest {
     }
 
     @Test
-    fun `a short section still reaches 10 km, a long one no further than 40`() {
+    fun `a short section still reaches 10 km and a long one no further than 40`() {
         assertEquals(10.0, chargeNowReachKm(sectionKm = 60.0, remainingKm = 50.0))
         assertEquals(40.0, chargeNowReachKm(sectionKm = 400.0, remainingKm = 400.0))
     }
@@ -23,7 +23,7 @@ class ChargeNowReachTest {
     }
 
     @Test
-    fun `close to the stop the reach stays 5 km, or what is left of them`() {
+    fun `close to the stop the reach stays 5 km or what is left of them`() {
         assertEquals(5.0, chargeNowReachKm(sectionKm = 200.0, remainingKm = 6.0))
         assertEquals(2.0, chargeNowReachKm(sectionKm = 200.0, remainingKm = 2.0))
     }
