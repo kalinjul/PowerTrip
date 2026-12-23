@@ -32,6 +32,7 @@ pinned through `LocalNow` so trip times don't drift.
 
 ```bash
 tools/check.sh                                     # the gates of the app you touched, as CI runs them
+                                                   # (iOS: the Xcode round only when iosApp/ changed)
 tools/check.sh sides                               # which app that is: android, ios, both or none
 tools/check.sh android|ios|all [--record] [--no-goldens]
 

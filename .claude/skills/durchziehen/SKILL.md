@@ -133,7 +133,7 @@ both (`tools/check.sh sides` prints which; the rules are in
 |---|---|---|
 | The touched app's gates | `tools/check.sh --no-goldens` | exit 0 |
 | Android, inside that | every module compiles; shared, phone and car tests | no `e:` lines |
-| iOS, inside that | Kotlin/Native tests; app and test bundles build (Swift warnings are errors); the XCUITest when `iosApp/Secrets.xcconfig` exists | `Gates passed for: …` |
+| iOS, inside that | Kotlin/Native tests; when `iosApp/` changed also the app and test bundles build (Swift warnings are errors), the snapshot goldens and the XCUITest when `iosApp/Secrets.xcconfig` exists | `Gates passed for: …` |
 | New behaviour has a test | review the diff yourself | every behaviour the brief names is asserted somewhere; a behaviour without a test is a gap, not a style choice |
 | New visuals have a golden | review the diff yourself | every composable or SwiftUI view the brief adds or visibly changes has a `@PreviewTest` or an `assertLightAndDark`, light and dark, and its render exists (2b) |
 | Warnings | the compile output | no new `w:` lines in Kotlin files the diff touches |
