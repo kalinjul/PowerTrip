@@ -63,7 +63,7 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    start([Trip started]) --> guide[Guide to the next waypoint:<br/>a picked charger first, else the next<br/>planned stop, else the destination]
+    start([Trip started]) --> modes[AC mode switches off;<br/>Stöbermodus stays and keeps<br/>re-plans on every network] --> guide[Guide to the next waypoint:<br/>a picked charger first, else the next<br/>planned stop, else the destination]
     guide --> where{Reached}
     where -- destination --> arrived([Arrived: trip ends])
     where -- charger --> rest[Guidance rests,<br/>the stop card shows]

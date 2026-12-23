@@ -40,7 +40,13 @@ class PlanTripTest {
     private val history = DataStoreDestinationHistory(InMemoryPreferencesDataStore())
     private val trips = TripRepository()
 
-    private data class Call(val from: LatLon, val startSocPercent: Double, val arrivalSocPercent: Double, val allNetworks: Boolean = false)
+    private data class Call(
+        val from: LatLon,
+        val startSocPercent: Double,
+        val arrivalSocPercent: Double,
+        val allNetworks: Boolean = false,
+        val networkKeys: Set<String> = emptySet(),
+    )
 
     private val calls = mutableListOf<Call>()
     private var plannedWith: VehicleProfile? = null
@@ -58,7 +64,7 @@ class PlanTripTest {
             networks: NetworkPreferences,
             allNetworks: Boolean,
         ): TripPlanResult {
-            calls += Call(from, startSocPercent, arrivalSocPercent, allNetworks)
+            calls += Call(from, startSocPercent, arrivalSocPercent, allNetworks, networks.selectedKeys())
             plannedWith = vehicle
             return when (val result = outcome(destination)) {
                 is TripPlanResult.Planned -> TripPlanResult.Planned(result.plan.copy(allNetworks = allNetworks))
@@ -82,6 +88,19 @@ class PlanTripTest {
         chargeMinutes = 0.0,
         arrivalSocPercent = 40.0,
     )
+
+    @Test
+    fun `the trip follows stöbermodus as it is at each plan`() = runBlocking<Unit> {
+        vehicles.setVehicle(vehicle)
+        preferences.setNetworks(NetworkPreferences(onlyPreferred = false, preferredOperators = setOf("ionity")))
+        planTrip(PlanTripInteractor.Params(from, munich)).getOrThrow()
+        commitTrip(CommitTripInteractor.Params(trips.state.value.planned!!, 60.0)).getOrThrow()
+
+        preferences.setNetworks(NetworkPreferences(onlyPreferred = true, preferredOperators = setOf("ionity")))
+        replanCommitted(ReplanCommittedTripInteractor.Params(from)).getOrThrow()
+
+        assertEquals(listOf(emptySet(), setOf("ionity")), calls.map { it.networkKeys })
+    }
 
     @Test
     fun `all networks stay asked for while the same destination is planned again`() = runBlocking<Unit> {

@@ -180,7 +180,7 @@
     <string name="drawer_networks">Networks</string>
     <string name="drawer_mode">Mode</string>
     <string name="drawer_mode_info">What do the modes do?</string>
-    <string name="drawer_mode_tooltip">Explore mode shows every charging network on the map and uses all of them for route planning.\n\nAC charging mode ignores all filters and shows chargers below 50 kW.\n\nBoth modes change the suggestions in Charge now.</string>
+    <string name="drawer_mode_tooltip">Explore mode shows every charging network on the map and uses all of them for route planning, navigation and Charge now.\n\nAC charging mode ignores all filters and shows chargers below 50 kW, in Charge now too. It switches off once navigation starts.</string>
     <string name="drawer_min_power">Minimum power</string>
     <string name="drawer_power_step">%1$d kW</string>
     <string name="drawer_about">About PowerTrip</string>

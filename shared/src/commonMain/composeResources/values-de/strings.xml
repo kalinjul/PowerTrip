@@ -182,7 +182,7 @@
     <string name="drawer_networks">Netzwerke</string>
     <string name="drawer_mode">Modus</string>
     <string name="drawer_mode_info">Was bedeuten die Modi?</string>
-    <string name="drawer_mode_tooltip">Im Stöbermodus werden alle Ladenetze auf der Karte angezeigt und für die Routenplanung verwendet.\n\nDer AC-Modus ignoriert alle Filter und zeigt Lader unter 50 kW.\n\nBeide Modi verändern die Vorschläge im Jetzt Laden Menü.</string>
+    <string name="drawer_mode_tooltip">Im Stöbermodus werden alle Ladenetze auf der Karte angezeigt und für Routenplanung, Navigation und Jetzt Laden verwendet.\n\nDer AC-Modus ignoriert alle Filter und zeigt Lader unter 50 kW, auch in Jetzt Laden. Mit dem Start der Navigation schaltet er sich ab.</string>
     <string name="drawer_min_power">Mindestleistung</string>
     <string name="drawer_power_step">%1$d kW</string>
     <string name="drawer_about">Über PowerTrip</string>

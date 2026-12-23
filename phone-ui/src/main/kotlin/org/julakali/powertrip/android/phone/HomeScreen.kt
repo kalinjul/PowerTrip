@@ -376,8 +376,8 @@ fun HomeScreen(
             )
         }
 
-        // A mode that is on tints the screen's edges, so it can't stay on unnoticed.
-        ModeGlow(uiState.mode)
+        // A mode that is on tints the screen's edges, so it can't stay on unnoticed; not over the guidance.
+        if (homeMode != HomeMode.DRIVING) ModeGlow(uiState.mode)
         if (homeMode == HomeMode.DRIVING) {
             val guidance = navigation?.navigationUiState?.collectAsStateWithLifecycle()?.value
             val routeBounds = guidance?.routeGeometry?.boundingBox().takeIf { guidance?.isNavigating() == true }
