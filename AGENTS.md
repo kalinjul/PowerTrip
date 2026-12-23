@@ -252,6 +252,12 @@ What it contains is documented next to the code it describes:
 
 Whoever changes one of those signatures updates its page in the same change.
 
+How the app decides across those pieces is drawn in
+[docs/flows.md](docs/flows.md): charge now, driving a trip, where the battery
+level comes from. Whoever changes such a decision updates its diagram in the
+same change, and a new flow that takes more than a paragraph to explain gets
+one.
+
 The rules that hold everywhere:
 
 - **Domain knows no one.** `domain` declares the data source and repository

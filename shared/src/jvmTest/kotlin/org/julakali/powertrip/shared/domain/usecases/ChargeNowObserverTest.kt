@@ -23,6 +23,7 @@ import org.julakali.powertrip.shared.domain.MapFilter
 import org.julakali.powertrip.shared.domain.NetworkPreferences
 import org.julakali.powertrip.shared.domain.RelaxedFilter
 import org.julakali.powertrip.shared.domain.Route
+import org.julakali.powertrip.shared.domain.RouteChargers
 import org.julakali.powertrip.shared.domain.PolylineArea
 import org.julakali.powertrip.shared.domain.SiteAvailability
 import org.julakali.powertrip.shared.domain.SearchArea
@@ -36,6 +37,7 @@ import kotlin.test.assertTrue
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -62,6 +64,7 @@ class ObserveChargeNowTest {
 
         override fun storedSitesIn(box: BoundingBox, filter: MapFilter): Flow<List<ChargeSite>> =
             store.onEach { storeCollectedOn = coroutineContext[kotlinx.coroutines.CoroutineDispatcher.Key] }
+                .map { sites -> sites.filter(filter.networks::allowsSite) }
     }
 
 
@@ -132,6 +135,171 @@ class ObserveChargeNowTest {
         val result = await { it != null }!!
         assertEquals(listOf("first", "second"), (result.candidates + result.more).map { it.site.id })
         assertEquals(5.0, result.candidates.first().distanceKm, 0.1)
+    }
+
+    private val onlyIonity = NetworkPreferences(onlyPreferred = true, preferredOperators = setOf("ionity"))
+
+    private fun ChargeSite.of(network: String) = copy(networkKey = network)
+
+    /** On the 200 km route with no stop the reach is 30 km. */
+    @Test
+    fun `during a drive the driver's networks come first however many others are nearer`() = runBlocking {
+        preferences.setNetworks(onlyIonity)
+        store.value = (1..CHARGE_NOW_SLICE + 5).map { site("shell$it", 300.0, it * 0.1).of("shell") } +
+            listOf(site("near", 300.0, 20.0).of("ionity"), site("far", 300.0, 60.0).of("ionity"))
+
+        observe(ChargeNowObserver.Params(here, along = route))
+
+        val result = await { it != null }!!
+        assertEquals(listOf("near"), result.candidates.map { it.site.id })
+        assertEquals(listOf("far"), result.more.map { it.site.id })
+        assertTrue(result.relaxed.isEmpty())
+    }
+
+    @Test
+    fun `with none of the driver's networks within reach, the others there come first and the driver's after`() = runBlocking {
+        preferences.setNetworks(onlyIonity)
+        store.value = listOf(
+            site("far", 300.0, 60.0).of("ionity"),
+            site("shell", 300.0, 12.0).of("shell"),
+            site("aral", 300.0, 5.0).of("aral"),
+            site("shell-past-reach", 300.0, 45.0).of("shell"),
+        )
+
+        observe(ChargeNowObserver.Params(here, along = route))
+
+        val result = await { it != null }!!
+        assertEquals(listOf(RelaxedFilter.NETWORKS), result.relaxed)
+        assertEquals(listOf("aral", "shell", "far"), (result.candidates + result.more).map { it.site.id })
+    }
+
+    @Test
+    fun `one of the driver's networks within reach that is full does not keep the others out, and is listed where it lies`() = runBlocking {
+        preferences.setNetworks(onlyIonity)
+        store.value = listOf(site("full", 300.0, 10.0, liveStatusId = "live-full").of("ionity"), site("shell", 300.0, 12.0).of("shell"))
+        statusStore.value = mapOf("live-full" to listOf(ChargePointStatus(ChargePointState.OCCUPIED)))
+
+        observe(ChargeNowObserver.Params(here, along = route))
+
+        val result = await { it != null }!!
+        assertEquals(listOf("full", "shell"), result.candidates.map { it.site.id })
+        assertEquals(listOf(RelaxedFilter.NETWORKS), result.relaxed)
+    }
+
+    @Test
+    fun `during a drive a full charger keeps its place among the next ones`() = runBlocking {
+        preferences.setNetworks(onlyIonity)
+        store.value = listOf(site("full", 300.0, 10.0, liveStatusId = "live-full").of("ionity"), site("free", 300.0, 20.0).of("ionity"))
+        statusStore.value = mapOf("live-full" to listOf(ChargePointStatus(ChargePointState.OCCUPIED)))
+
+        observe(ChargeNowObserver.Params(here, along = route))
+
+        val result = await { it != null }!!
+        assertEquals(listOf("full", "free"), result.candidates.map { it.site.id })
+        assertEquals(SiteAvailability.Live(free = 0, total = 1), result.candidates.first().availability)
+        assertTrue(result.relaxed.isEmpty())
+    }
+
+    /** 30 km before the route's end, half of what is left is 15 km: less than the section's share. */
+    @Test
+    fun `the reach ends halfway to the next stop`() = runBlocking {
+        preferences.setNetworks(onlyIonity)
+        val driver = LatLon(here.lat + 170.0 / 111.19, here.lon)
+        store.value = listOf(site("past-halfway", 300.0, 190.0).of("ionity"), site("shell", 300.0, 182.0).of("shell"))
+
+        observe(ChargeNowObserver.Params(driver, along = route))
+
+        val result = await { it != null }!!
+        assertEquals(listOf("shell", "past-halfway"), result.candidates.map { it.site.id })
+        assertEquals(listOf(RelaxedFilter.NETWORKS), result.relaxed)
+    }
+
+    /** A stop 100 km ahead makes the section 100 km and the reach 15, not the 30 of the whole route. */
+    @Test
+    fun `the section ends at the next charging stop`() = runBlocking {
+        preferences.setNetworks(onlyIonity)
+        store.value = listOf(site("ionity", 300.0, 20.0).of("ionity"), site("shell", 300.0, 12.0).of("shell"))
+
+        observe(ChargeNowObserver.Params(here, along = route, stops = listOf(site("stop", 300.0, 100.0))))
+
+        assertEquals(listOf("shell", "ionity"), await { it != null }!!.candidates.map { it.site.id })
+    }
+
+    @Test
+    fun `the trip's own stops are not offered again`() = runBlocking {
+        preferences.setNetworks(onlyIonity)
+        val stop = site("stop", 300.0, 12.0).of("ionity")
+        store.value = listOf(stop, site("other", 300.0, 14.0).of("ionity"))
+
+        observe(ChargeNowObserver.Params(here, along = route, stops = listOf(stop)))
+
+        val result = await { it != null }!!
+        assertEquals(listOf("other"), (result.candidates + result.more).map { it.site.id })
+    }
+
+    @Test
+    fun `the trip plan's chargers are ranked without asking for the driver's networks again`() = runBlocking {
+        preferences.setNetworks(onlyIonity)
+        val planned = RouteChargers(listOf(site("near", 300.0, 20.0, liveStatusId = "live-near").of("ionity"), site("far", 300.0, 60.0).of("ionity")), setOf("ionity"))
+
+        observe(ChargeNowObserver.Params(here, along = route, chargers = planned))
+        refresh(RefreshChargeNowInteractor.Params(here, along = route, chargers = planned)).getOrThrow()
+
+        val result = await { it != null }!!
+        assertEquals(listOf("near"), result.candidates.map { it.site.id })
+        assertEquals(listOf("far"), result.more.map { it.site.id })
+        assertTrue(fetches.isEmpty())
+        assertEquals(listOf("live-near"), refreshedIds)
+    }
+
+    @Test
+    fun `with the trip plan's chargers all out of reach, every network within reach is fetched`() = runBlocking {
+        preferences.setNetworks(onlyIonity)
+        val planned = RouteChargers(listOf(site("far", 300.0, 60.0).of("ionity")), setOf("ionity"))
+        fetched = listOf(site("shell", 300.0, 12.0).of("shell"))
+
+        observe(ChargeNowObserver.Params(here, along = route, chargers = planned))
+        refresh(RefreshChargeNowInteractor.Params(here, along = route, chargers = planned)).getOrThrow()
+
+        assertEquals(listOf(emptySet<String>()), fetches.map { it.second })
+        assertEquals(30.0, (fetches.single().first as PolylineArea).lengthKm, 0.5)
+        val result = await { it?.candidates?.size == 2 }!!
+        assertEquals(listOf("shell", "far"), result.candidates.map { it.site.id })
+        assertEquals(listOf(RelaxedFilter.NETWORKS), result.relaxed)
+    }
+
+    @Test
+    fun `chargers planned with other networks than the driver's current ones are not trusted`() = runBlocking {
+        preferences.setNetworks(onlyIonity)
+        val planned = RouteChargers(listOf(site("tesla", 300.0, 20.0).of("tesla")), setOf("tesla"))
+
+        refresh(RefreshChargeNowInteractor.Params(here, along = route, chargers = planned)).getOrThrow()
+
+        assertEquals(setOf("ionity"), fetches.first().second)
+    }
+
+    @Test
+    fun `during a drive the refill fetches every network within reach when the driver's have nothing there`() = runBlocking {
+        preferences.setNetworks(onlyIonity)
+        store.value = listOf(site("far", 300.0, 60.0).of("ionity"))
+        fetched = listOf(site("shell", 300.0, 12.0, liveStatusId = "live-shell").of("shell"))
+
+        refresh(RefreshChargeNowInteractor.Params(here, along = route)).getOrThrow()
+
+        assertEquals(listOf(setOf("ionity"), emptySet()), fetches.map { it.second })
+        val reach = fetches.last().first as PolylineArea
+        assertEquals(30.0, reach.lengthKm, 0.5)
+        assertEquals(listOf("live-shell"), refreshedIds)
+    }
+
+    @Test
+    fun `during a drive the refill leaves other networks alone while the driver's are within reach`() = runBlocking {
+        preferences.setNetworks(onlyIonity)
+        store.value = listOf(site("near", 300.0, 20.0).of("ionity"))
+
+        refresh(RefreshChargeNowInteractor.Params(here, along = route)).getOrThrow()
+
+        assertEquals(listOf(setOf("ionity")), fetches.map { it.second })
     }
 
     @Test

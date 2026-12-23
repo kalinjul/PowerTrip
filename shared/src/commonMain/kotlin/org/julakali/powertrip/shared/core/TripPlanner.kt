@@ -12,6 +12,7 @@ import org.julakali.powertrip.shared.domain.NetworkPreferences
 import org.julakali.powertrip.shared.domain.PlannedStop
 import org.julakali.powertrip.shared.domain.Route
 import org.julakali.powertrip.shared.domain.RouteSite
+import org.julakali.powertrip.shared.domain.RouteChargers
 import org.julakali.powertrip.shared.domain.RouteSiteSource
 import org.julakali.powertrip.shared.domain.STOP_BUFFER_KM
 import org.julakali.powertrip.shared.domain.TripPlan
@@ -128,6 +129,7 @@ class TripPlanner(
                 chargeMinutes = stops.sumOf { it.chargeMinutes },
                 arrivalSocPercent = socAfter(consumption, route, vehicle, lastDeparture, lastKm, totalKm),
                 stopMinutes = stops.sumOf { it.stopMinutes },
+                chargers = RouteChargers(alongRoute.sites.map { it.site }, networks.selectedKeys()),
             ),
         )
     }

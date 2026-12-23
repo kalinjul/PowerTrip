@@ -3,6 +3,8 @@ package org.julakali.powertrip.android.phone
 import org.julakali.powertrip.shared.resources.nav_charger_dropped
 import androidx.activity.compose.LocalActivity
 import org.julakali.powertrip.shared.resources.nav_arrived
+import org.julakali.powertrip.shared.resources.nav_level_assumed
+import kotlin.math.roundToInt
 import org.julakali.powertrip.shared.resources.active_route_undo
 import org.julakali.powertrip.shared.ui.TripNavigationEvent
 import androidx.compose.material3.SnackbarDuration
@@ -141,9 +143,10 @@ fun PhoneApp(librariesRes: Int) {
 
     val navigationEvent by tripNavigationViewModel.event.collectAsStateWithLifecycle()
     LaunchedEffect(navigationEvent) {
-        when (navigationEvent) {
+        when (val event = navigationEvent) {
             null -> return@LaunchedEffect
             TripNavigationEvent.Arrived -> snackbar.show(scope, Texts.string(Res.string.nav_arrived))
+            is TripNavigationEvent.LevelAssumed -> snackbar.show(scope, Texts.string(Res.string.nav_level_assumed, event.socPercent.roundToInt()))
         }
         tripNavigationViewModel.onEventHandled()
     }

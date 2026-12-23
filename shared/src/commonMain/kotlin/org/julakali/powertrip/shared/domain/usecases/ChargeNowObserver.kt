@@ -1,21 +1,20 @@
 package org.julakali.powertrip.shared.domain.usecases
 
 import org.julakali.powertrip.shared.domain.AppCoroutineDispatchers
-import org.julakali.powertrip.shared.domain.ChargeFilters
 import org.julakali.powertrip.shared.domain.ChargeNowRanker
 import org.julakali.powertrip.shared.domain.ChargeNowResult
-import org.julakali.powertrip.shared.domain.ChargePointStatus
-import org.julakali.powertrip.shared.domain.ChargePointStatusRepository
 import org.julakali.powertrip.shared.domain.ChargeSite
+import org.julakali.powertrip.shared.domain.RouteChargers
+import org.julakali.powertrip.shared.domain.ChargePointStatusRepository
 import org.julakali.powertrip.shared.domain.LatLon
 import org.julakali.powertrip.shared.domain.PreferencesRepository
-import org.julakali.powertrip.shared.domain.SiteAvailability
 import org.julakali.powertrip.shared.domain.SiteRepository
 import org.julakali.powertrip.shared.domain.SubjectInteractor
+import org.julakali.powertrip.shared.domain.availability
 import org.julakali.powertrip.shared.domain.chargeNowSlice
+import org.julakali.powertrip.shared.domain.rank
 import org.julakali.powertrip.shared.domain.Route
 import org.julakali.powertrip.shared.domain.RouteAhead
-import org.julakali.powertrip.shared.domain.distanceKmTo
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -39,24 +38,31 @@ class ChargeNowObserver(
     private val dispatchers: AppCoroutineDispatchers,
 ) : SubjectInteractor<ChargeNowObserver.Params, ChargeNowResult?>() {
 
-    /** [position] `null` means: no location yet, and no result. With [along], only what lies ahead on that route. */
-    data class Params(val position: LatLon?, val along: Route? = null)
+    /**
+     * [position] `null` means: no location yet, and no result. With [along], only what lies ahead
+     * on that route; [stops] are the charging stops planned on it, [chargers] the trip plan's.
+     */
+    data class Params(
+        val position: LatLon?,
+        val along: Route? = null,
+        val stops: List<ChargeSite> = emptyList(),
+        val chargers: RouteChargers? = null,
+    )
 
     override fun createObservable(params: Params): Flow<ChargeNowResult?> {
         val position = params.position ?: return flowOf(null)
-        val ahead = params.along?.let { RouteAhead(it, position) }
+        val ahead = params.along?.let { RouteAhead(it, position, params.stops) }
         return combine(preferences.chargeFilters, preferences.networks, ::Pair)
             .distinctUntilChanged()
             .flatMapLatest { (filters, networks) ->
-                val slice = if (ahead != null) repository.chargeNowSlice(ahead, filters, networks) else repository.chargeNowSlice(position, filters, networks)
+                val slice = if (ahead != null) repository.chargeNowSlice(ahead, filters, networks, params.chargers) else repository.chargeNowSlice(position, filters, networks)
                 combine(slice, statusRepository.statuses) { sites, statuses ->
-                    ChargeNowRanker.rank(
+                    ahead?.rank(sites, statuses, filters, networks) ?: ChargeNowRanker.rank(
                         sites = sites,
                         position = position,
                         filters = filters,
                         networks = networks,
-                        availability = sites.mapNotNull { site -> site.availability(statuses, filters)?.let { site.id to it } }.toMap(),
-                        distanceKm = { site -> ahead?.kmTo(site.position) ?: position.distanceKmTo(site.position) },
+                        availability = sites.availability(statuses, filters),
                     )
                 }
             }
@@ -65,6 +71,4 @@ class ChargeNowObserver(
             .flowOn(dispatchers.computation)
     }
 
-    private fun ChargeSite.availability(statuses: Map<String, List<ChargePointStatus>>, filters: ChargeFilters): SiteAvailability? =
-        liveStatusId?.let(statuses::get)?.let { SiteAvailability.of(it, filters.slowMode, filters.minPowerKw) }
 }

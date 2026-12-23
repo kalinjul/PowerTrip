@@ -6,6 +6,7 @@ import org.julakali.powertrip.shared.domain.SoCSource
 import org.julakali.powertrip.shared.domain.SoCSourceKind
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.CoroutineScope
@@ -236,6 +237,73 @@ class TripNavigationViewModelTest {
         viewModel.continueDrive()
 
         assertEquals("c", viewModel.uiState.await { it.atStop == null && it.target?.arrivals?.first()?.name == "c" }.target?.arrivals?.first()?.name)
+    }
+
+    private suspend fun TripNavigationViewModel.chargedAtPicked() {
+        startTo(ChargeSite(id = "x", name = "Picked", operator = null, position = hamburg, connectors = emptyList()))
+        uiState.await { it.target?.waypoints?.first() == hamburg }
+        standingAt(hamburg)
+        uiState.await { it.atStop != null }
+        continueDrive()
+        uiState.await { it.atStop == null && it.target?.arrivals?.first()?.name == "c" }
+    }
+
+    @Test
+    fun `on from a picked charger with no level from the car, the trip is planned with 80 percent and says so`() = runBlocking {
+        val viewModel = drivingTwoStops()
+
+        viewModel.chargedAtPicked()
+
+        assertEquals(80.0, plannedSoc)
+        assertEquals(TripNavigationEvent.LevelAssumed(80.0), viewModel.event.await { it != null })
+    }
+
+    @Test
+    fun `a level typed in at the picked charger is taken, not overwritten by an assumption`() = runBlocking {
+        carLevel.value = EnergyState(20.0, SoCSourceKind.MANUAL, 0L)
+        val viewModel = drivingTwoStops()
+        viewModel.startTo(ChargeSite(id = "x", name = "Picked", operator = null, position = hamburg, connectors = emptyList()))
+        viewModel.uiState.await { it.target?.waypoints?.first() == hamburg }
+        viewModel.standingAt(hamburg)
+        viewModel.uiState.await { it.atStop != null }
+
+        carLevel.value = EnergyState(55.0, SoCSourceKind.MANUAL, 0L)
+        viewModel.continueDrive()
+        viewModel.uiState.await { it.atStop == null && it.target?.arrivals?.first()?.name == "c" }
+
+        // The stored level, which typing one in sets.
+        assertEquals(60.0, plannedSoc)
+        assertNull(viewModel.event.value)
+    }
+
+    @Test
+    fun `a re-plan that failed claims no assumed level`() = runBlocking {
+        val viewModel = drivingTwoStops()
+        replanned = TripPlanResult.NoConnection
+        viewModel.startTo(ChargeSite(id = "x", name = "Picked", operator = null, position = hamburg, connectors = emptyList()))
+        viewModel.uiState.await { it.target?.waypoints?.first() == hamburg }
+        viewModel.standingAt(hamburg)
+        viewModel.uiState.await { it.atStop != null }
+
+        viewModel.continueDrive()
+        // The planner has answered; what follows it has had its turn after another beat.
+        withTimeout(5_000) { while (plannedSoc == null) delay(10) }
+        delay(50)
+
+        assertEquals(80.0, plannedSoc)
+        assertNull(viewModel.event.value)
+    }
+
+    @Test
+    fun `on from a picked charger the car's level needs no assumption`() = runBlocking {
+        carLevel.value = EnergyState(64.0, SoCSourceKind.CAR_HARDWARE, 0L)
+        val viewModel = drivingTwoStops()
+
+        viewModel.chargedAtPicked()
+
+        // The stored level, which a car that reports keeps current.
+        assertEquals(60.0, plannedSoc)
+        assertNull(viewModel.event.value)
     }
 
     @Test

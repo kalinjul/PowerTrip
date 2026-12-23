@@ -10,6 +10,7 @@ import org.julakali.powertrip.shared.domain.usecases.RefreshChargeNowInteractor
 import org.julakali.powertrip.shared.domain.usecases.RouteToChargerInteractor
 import org.julakali.powertrip.shared.domain.LatLon
 import org.julakali.powertrip.shared.domain.Route
+import org.julakali.powertrip.shared.domain.TripPlan
 import org.julakali.powertrip.shared.domain.TripRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -78,6 +79,9 @@ class ChargeNowViewModel(
     private val alongRoute = MutableStateFlow(false)
     private var openedAt: LatLon? = null
     private var refreshJob: Job? = null
+    private var refill: (() -> Unit)? = null
+    private var listShown = false
+    private var othersAsked = false
     private var routeJob: Job? = null
 
     // Subscribed only while open, so a reopened sheet never shows the last opening's result.
@@ -93,28 +97,44 @@ class ChargeNowViewModel(
             result == null -> ChargeNowUiState.NoPosition
             // Nothing stored yet: wait for the refill rather than say "nothing nearby".
             result.isEmpty && refreshing -> ChargeNowUiState.Loading
-            else -> ChargeNowUiState.Ready(result)
+            alongRoute.value && result.relaxed.isNotEmpty() -> widened(result, refreshing)
+            else -> ChargeNowUiState.Ready(result).also { listShown = true }
         }
     }.onStart { emit(ChargeNowUiState.Loading) }
+
+    /** On a trip other networks were let in: what the store holds of them is chance until a refill has asked. */
+    private fun widened(result: ChargeNowResult, refreshing: Boolean): ChargeNowUiState {
+        if (!refreshing && !othersAsked) refill?.invoke()
+        othersAsked = true
+        // A list already on screen changes in place rather than blink.
+        return if (refreshing && !listShown) ChargeNowUiState.Loading else ChargeNowUiState.Ready(result).also { listShown = true }
+    }
 
     /** The sheet was opened: rank what is around the current position. */
     fun onSheetOpened() = openSheet(along = null)
 
     /** Opened during a drive: rank what lies ahead on the trip, or around when there is none. */
-    fun onSheetOpenedWhileDriving() = openSheet(along = trips.state.value.committed?.plan?.route)
+    fun onSheetOpenedWhileDriving() = openSheet(along = trips.state.value.committed?.plan)
 
-    private fun openSheet(along: Route?) {
+    private fun openSheet(along: TripPlan?) {
+        val stops = along?.stops.orEmpty().map { it.site }
         val position = feature.currentFix.value?.position
         alongRoute.value = along != null
         openedAt = position
         selectedSiteId.value = null
         forgetRoute()
-        observeChargeNow(ChargeNowObserver.Params(position, along))
+        observeChargeNow(ChargeNowObserver.Params(position, along?.route, stops, along?.chargers))
+        listShown = false
+        othersAsked = false
         refreshJob?.cancel()
         // A failed refill leaves the stored sites to rank.
-        refreshJob = position?.let {
-            viewModelScope.launch { refreshChargeNow(RefreshChargeNowInteractor.Params(it, along)) }
+        refill = position?.let {
+            {
+                refreshJob?.cancel()
+                refreshJob = viewModelScope.launch { refreshChargeNow(RefreshChargeNowInteractor.Params(it, along?.route, stops, along?.chargers)) }
+            }
         }
+        refill?.invoke()
         open.value = true
     }
 

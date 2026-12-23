@@ -266,6 +266,7 @@
     <string name="cn_subtitle_route">Next chargers on your route</string>
     <string name="cn_empty_route">No fast chargers on the next 100 km of your route.</string>
     <string name="cn_more_route">Further along</string>
+    <string name="cn_widened_route">No chargers of your networks are near enough, so other networks are shown too.</string>
     <string name="cn_close">Close charge now</string>
 
     <!-- Phone: garage -->
@@ -391,6 +392,7 @@
     <string name="nav_continue">Continue</string>
     <string name="nav_continue_here">Continue here</string>
     <string name="nav_arrived">You have arrived</string>
+    <string name="nav_level_assumed">Planning on with %1$d% battery, as the car reports no level</string>
     <string name="nav_drop_charger">Remove this charger</string>
     <string name="nav_charger_dropped">Charger removed, back on your trip</string>
     <string name="nav_then_to">Then on to %1$s</string>

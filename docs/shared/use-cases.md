@@ -14,8 +14,8 @@ class RefreshChargeStopsInteractor : Interactor<Params, Unit>
 class MapChargersObserver : SubjectInteractor<Params, List<MapCharger>>  // phone map, with live availability
 class RefreshMapChargersInteractor : Interactor<Params, Unit>
 class RefreshChargerAvailabilityInteractor : Interactor<Params, Unit>
-class ChargeNowObserver : SubjectInteractor<Params, ChargeNowResult?>    // best 3 with a free point, nearest first, each with its live availability; Params.along: only what lies ahead on that route
-class RefreshChargeNowInteractor : Interactor<Params, Unit>             // sites and live state, around a position or ahead on Params.along
+class ChargeNowObserver : SubjectInteractor<Params, ChargeNowResult?>    // best 3 with a free point, nearest first, each with its live availability; Params.along: what lies ahead on that route, the driver's networks first, other networks only when none of those is free within reach of Params.stops
+class RefreshChargeNowInteractor : Interactor<Params, Unit>             // sites and live state, around a position or ahead on Params.along; there also every network within reach when the driver's have nothing free in it; the driver's networks are not asked for when Params.chargers brings the trip plan's
 class RouteToChargerInteractor : Interactor<Params, Route?>                // the road to a picked charger, no sites searched
 
 // Trips
