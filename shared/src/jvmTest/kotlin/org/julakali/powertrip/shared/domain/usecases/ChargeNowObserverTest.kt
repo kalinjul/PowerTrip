@@ -227,6 +227,22 @@ class ObserveChargeNowTest {
     }
 
     @Test
+    fun `with the trip plan's chargers all out of reach, every network within reach is fetched`() = runBlocking {
+        preferences.setNetworks(onlyIonity)
+        val planned = RouteChargers(listOf(site("far", 300.0, 60.0).of("ionity")), setOf("ionity"))
+        fetched = listOf(site("shell", 300.0, 12.0).of("shell"))
+
+        observe(ChargeNowObserver.Params(here, along = route, chargers = planned))
+        refresh(RefreshChargeNowInteractor.Params(here, along = route, chargers = planned)).getOrThrow()
+
+        assertEquals(listOf(emptySet<String>()), fetches.map { it.second })
+        assertEquals(30.0, (fetches.single().first as PolylineArea).lengthKm, 0.5)
+        val result = await { it?.candidates?.size == 2 }!!
+        assertEquals(listOf("shell", "far"), result.candidates.map { it.site.id })
+        assertEquals(listOf(RelaxedFilter.NETWORKS), result.relaxed)
+    }
+
+    @Test
     fun `chargers planned with other networks than the driver's current ones are not trusted`() = runBlocking {
         preferences.setNetworks(onlyIonity)
         val planned = RouteChargers(listOf(site("tesla", 300.0, 20.0).of("tesla")), setOf("tesla"))
