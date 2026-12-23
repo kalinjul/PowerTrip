@@ -8,6 +8,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
@@ -76,6 +77,12 @@ internal object SiteReferenceSerializer : KSerializer<ChargeSite> {
     }
 }
 
+/** Every fast charger along a route, of the networks asked for; no [networkKeys] means of any. */
+data class RouteChargers(val sites: List<ChargeSite>, val networkKeys: Set<String>) {
+    /** `null` when the driver has since chosen other networks. */
+    fun sitesFor(networks: NetworkPreferences): List<ChargeSite>? = sites.takeIf { networkKeys == networks.selectedKeys() }
+}
+
 @Serializable
 data class TripPlan(
     val route: Route,
@@ -87,6 +94,8 @@ data class TripPlan(
     val stopMinutes: Double = 0.0,
     /** e.g. "Feldstraße 66, Hamburg"; null when no address was found for the start. */
     val startAddress: String? = null,
+    /** What the plan was made from; gone after a restart. */
+    @Transient val chargers: RouteChargers? = null,
 ) {
     val totalMinutes: Double get() = driveMinutes + chargeMinutes + stopMinutes
 

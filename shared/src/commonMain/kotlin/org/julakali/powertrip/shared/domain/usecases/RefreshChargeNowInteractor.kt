@@ -8,6 +8,7 @@ import org.julakali.powertrip.shared.domain.chargeNowArea
 import org.julakali.powertrip.shared.domain.chargeNowSlice
 import org.julakali.powertrip.shared.domain.ChargeSite
 import org.julakali.powertrip.shared.domain.rank
+import org.julakali.powertrip.shared.domain.RouteChargers
 import org.julakali.powertrip.shared.domain.Route
 import org.julakali.powertrip.shared.domain.RouteAhead
 import org.julakali.powertrip.shared.domain.ChargePointStatusRepository
@@ -23,18 +24,24 @@ class RefreshChargeNowInteractor(
     private val preferences: PreferencesRepository,
 ) : Interactor<RefreshChargeNowInteractor.Params, Unit>() {
 
-    /** [stops] as in [ChargeNowObserver.Params]. */
-    data class Params(val position: LatLon, val along: Route? = null, val stops: List<LatLon> = emptyList())
+    /** [stops] and [chargers] as in [ChargeNowObserver.Params]. */
+    data class Params(
+        val position: LatLon,
+        val along: Route? = null,
+        val stops: List<LatLon> = emptyList(),
+        val chargers: RouteChargers? = null,
+    )
 
     override suspend fun doWork(params: Params) {
         val filters = preferences.chargeFilters.first()
         val networks = preferences.networks.first()
         val ahead = params.along?.let { RouteAhead(it, params.position, params.stops) }
         val area = if (ahead != null) ahead.area ?: return else chargeNowArea(params.position)
-        // AC mode browses every network, so it fetches unfiltered.
-        repository.load(area, if (filters.slowMode) emptySet() else networks.selectedKeys())
+        // The trip plan came with the chargers along its route; only AC mode, which browses every network, still has to ask.
+        val planned = params.chargers.takeIf { ahead != null && !filters.slowMode && it?.sitesFor(networks) != null }
+        if (planned == null) repository.load(area, if (filters.slowMode) emptySet() else networks.selectedKeys())
         // Then the live state of what the ranking will look at; the observer picks it up from the status store.
-        val slice = if (ahead != null) repository.chargeNowSlice(ahead, filters, networks) else repository.chargeNowSlice(params.position, filters, networks)
+        val slice = if (ahead != null) repository.chargeNowSlice(ahead, filters, networks, planned) else repository.chargeNowSlice(params.position, filters, networks)
         val sites = slice.first()
         refreshStatuses(sites)
         if (ahead == null) return

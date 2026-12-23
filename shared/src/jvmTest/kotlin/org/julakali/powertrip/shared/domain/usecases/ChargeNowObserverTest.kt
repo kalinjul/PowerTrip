@@ -23,6 +23,7 @@ import org.julakali.powertrip.shared.domain.MapFilter
 import org.julakali.powertrip.shared.domain.NetworkPreferences
 import org.julakali.powertrip.shared.domain.RelaxedFilter
 import org.julakali.powertrip.shared.domain.Route
+import org.julakali.powertrip.shared.domain.RouteChargers
 import org.julakali.powertrip.shared.domain.PolylineArea
 import org.julakali.powertrip.shared.domain.SiteAvailability
 import org.julakali.powertrip.shared.domain.SearchArea
@@ -208,6 +209,31 @@ class ObserveChargeNowTest {
         observe(ChargeNowObserver.Params(here, along = route, stops = listOf(LatLon(here.lat + 100.0 / 111.19, here.lon))))
 
         assertEquals(listOf("shell", "ionity"), await { it != null }!!.candidates.map { it.site.id })
+    }
+
+    @Test
+    fun `the trip plan's chargers are ranked without asking for the driver's networks again`() = runBlocking {
+        preferences.setNetworks(onlyIonity)
+        val planned = RouteChargers(listOf(site("near", 300.0, 20.0, liveStatusId = "live-near").of("ionity"), site("far", 300.0, 60.0).of("ionity")), setOf("ionity"))
+
+        observe(ChargeNowObserver.Params(here, along = route, chargers = planned))
+        refresh(RefreshChargeNowInteractor.Params(here, along = route, chargers = planned)).getOrThrow()
+
+        val result = await { it != null }!!
+        assertEquals(listOf("near"), result.candidates.map { it.site.id })
+        assertEquals(listOf("far"), result.more.map { it.site.id })
+        assertTrue(fetches.isEmpty())
+        assertEquals(listOf("live-near"), refreshedIds)
+    }
+
+    @Test
+    fun `chargers planned with other networks than the driver's current ones are not trusted`() = runBlocking {
+        preferences.setNetworks(onlyIonity)
+        val planned = RouteChargers(listOf(site("tesla", 300.0, 20.0).of("tesla")), setOf("tesla"))
+
+        refresh(RefreshChargeNowInteractor.Params(here, along = route, chargers = planned)).getOrThrow()
+
+        assertEquals(setOf("ionity"), fetches.first().second)
     }
 
     @Test

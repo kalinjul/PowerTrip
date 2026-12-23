@@ -100,6 +100,16 @@ class TripPlannerTest {
         }
     }
 
+    @Test
+    fun `the plan keeps the chargers the route came with`() = runBlocking<Unit> {
+        val route = straightRoute()
+        val sites = sitesAlong(route)
+
+        val plan = assertIs<TripPlanResult.Planned>(planner(route, sites).plan(start, destination, id4, startSocPercent = 90.0)).plan
+
+        assertEquals(sites, plan.chargers?.sites)
+    }
+
     /** Issue #21: the driver sets what has to be left at the destination. */
     @Test
     fun `plans to arrive with the requested charge level`() = runBlocking<Unit> {

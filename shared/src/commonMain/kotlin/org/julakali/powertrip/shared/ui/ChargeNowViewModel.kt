@@ -113,11 +113,11 @@ class ChargeNowViewModel(
         openedAt = position
         selectedSiteId.value = null
         forgetRoute()
-        observeChargeNow(ChargeNowObserver.Params(position, along?.route, stops))
+        observeChargeNow(ChargeNowObserver.Params(position, along?.route, stops, along?.chargers))
         refreshJob?.cancel()
         // A failed refill leaves the stored sites to rank.
         refreshJob = position?.let {
-            viewModelScope.launch { refreshChargeNow(RefreshChargeNowInteractor.Params(it, along?.route, stops)) }
+            viewModelScope.launch { refreshChargeNow(RefreshChargeNowInteractor.Params(it, along?.route, stops, along?.chargers)) }
         }
         open.value = true
     }

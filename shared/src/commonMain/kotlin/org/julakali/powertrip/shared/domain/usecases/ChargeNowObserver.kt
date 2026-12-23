@@ -3,6 +3,7 @@ package org.julakali.powertrip.shared.domain.usecases
 import org.julakali.powertrip.shared.domain.AppCoroutineDispatchers
 import org.julakali.powertrip.shared.domain.ChargeNowRanker
 import org.julakali.powertrip.shared.domain.ChargeNowResult
+import org.julakali.powertrip.shared.domain.RouteChargers
 import org.julakali.powertrip.shared.domain.ChargePointStatusRepository
 import org.julakali.powertrip.shared.domain.LatLon
 import org.julakali.powertrip.shared.domain.PreferencesRepository
@@ -38,9 +39,14 @@ class ChargeNowObserver(
 
     /**
      * [position] `null` means: no location yet, and no result. With [along], only what lies ahead
-     * on that route; [stops] are the charging stops planned on it.
+     * on that route; [stops] are the charging stops planned on it, [chargers] the trip plan's.
      */
-    data class Params(val position: LatLon?, val along: Route? = null, val stops: List<LatLon> = emptyList())
+    data class Params(
+        val position: LatLon?,
+        val along: Route? = null,
+        val stops: List<LatLon> = emptyList(),
+        val chargers: RouteChargers? = null,
+    )
 
     override fun createObservable(params: Params): Flow<ChargeNowResult?> {
         val position = params.position ?: return flowOf(null)
@@ -48,7 +54,7 @@ class ChargeNowObserver(
         return combine(preferences.chargeFilters, preferences.networks, ::Pair)
             .distinctUntilChanged()
             .flatMapLatest { (filters, networks) ->
-                val slice = if (ahead != null) repository.chargeNowSlice(ahead, filters, networks) else repository.chargeNowSlice(position, filters, networks)
+                val slice = if (ahead != null) repository.chargeNowSlice(ahead, filters, networks, params.chargers) else repository.chargeNowSlice(position, filters, networks)
                 combine(slice, statusRepository.statuses) { sites, statuses ->
                     ahead?.rank(sites, statuses, filters, networks) ?: ChargeNowRanker.rank(
                         sites = sites,

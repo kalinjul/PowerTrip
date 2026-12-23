@@ -128,21 +128,29 @@ internal class RouteAhead(route: Route, private val driver: LatLon, stops: List<
 }
 
 /**
- * The stored sites "charge now" ranks from during a drive: the next ones of the driver's networks
- * along the route, and those of any network within [RouteAhead.reachKm], each capped.
+ * The sites "charge now" ranks from during a drive: the next ones of the driver's networks along
+ * the route, and the stored ones of any network within [RouteAhead.reachKm], each capped.
+ * [planned] are the trip plan's chargers; without them the store has to do for the driver's networks too.
  */
-internal fun SiteRepository.chargeNowSlice(ahead: RouteAhead, filters: ChargeFilters, networks: NetworkPreferences): Flow<List<ChargeSite>> {
+internal fun SiteRepository.chargeNowSlice(
+    ahead: RouteAhead,
+    filters: ChargeFilters,
+    networks: NetworkPreferences,
+    planned: RouteChargers? = null,
+): Flow<List<ChargeSite>> {
     val box = ahead.area?.boundingBox ?: return flowOf(emptyList())
     fun List<ChargeSite>.nextAhead(withinKm: Double = CHARGE_NOW_AHEAD_KM) =
         mapNotNull { site -> ahead.kmTo(site.position)?.takeIf { it <= withinKm }?.let { site to it } }.sortedBy { it.second }.take(CHARGE_NOW_SLICE).map { it.first }
 
     val anyNetwork = MapFilter(NetworkPreferences(), minPowerKw = filters.minPowerKw, slowMode = filters.slowMode)
-    if (filters.slowMode || !networks.isActive) return storedSitesIn(box, anyNetwork).map { it.nextAhead() }
+    if (filters.slowMode) return storedSitesIn(box, anyNetwork).map { it.nextAhead() }
+    val wanted = planned?.sitesFor(networks)?.let(::flowOf)
+        ?: storedSitesIn(box, MapFilter(networks, minPowerKw = filters.minPowerKw, slowMode = false))
+    if (!networks.isActive) return wanted.map { it.nextAhead() }
     val reachBox = ahead.reachArea?.boundingBox ?: box
-    return combine(
-        storedSitesIn(box, MapFilter(networks, minPowerKw = filters.minPowerKw, slowMode = false)),
-        storedSitesIn(reachBox, anyNetwork),
-    ) { wanted, any -> (wanted.nextAhead() + any.nextAhead(withinKm = ahead.reachKm)).distinctBy { it.id } }
+    return combine(wanted, storedSitesIn(reachBox, anyNetwork)) { own, any ->
+        (own.nextAhead() + any.nextAhead(withinKm = ahead.reachKm)).distinctBy { it.id }
+    }
 }
 
 /** [sites] of [chargeNowSlice] ranked for a drive, each with its live state from [statuses]. */
