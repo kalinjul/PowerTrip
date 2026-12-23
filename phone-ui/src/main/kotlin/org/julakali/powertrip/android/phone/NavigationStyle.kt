@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.filled.Place
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
@@ -20,7 +19,6 @@ import com.stadiamaps.ferrostar.composeui.config.withInstructionsView
 import com.stadiamaps.ferrostar.composeui.views.components.InstructionsView
 import com.stadiamaps.ferrostar.ui.formatters.DistanceMeasurementSystem
 import com.stadiamaps.ferrostar.ui.formatters.LocalizedDistanceFormatter
-import org.julakali.powertrip.android.phone.components.RankBadge
 import androidx.compose.ui.platform.LocalContext
 import java.time.Instant
 import java.time.ZoneId
@@ -56,16 +54,18 @@ import org.julakali.powertrip.shared.resources.active_route_end
 import org.julakali.powertrip.shared.resources.nav_then_to
 import org.julakali.powertrip.shared.resources.nav_stops
 import org.julakali.powertrip.shared.resources.trip_summary_distance
+import org.julakali.powertrip.shared.resources.plan_result_distance
+import org.julakali.powertrip.shared.resources.garage_range_unit
+import androidx.compose.foundation.layout.widthIn
+import kotlin.math.roundToInt
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.width
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -122,7 +122,7 @@ internal fun navigationRouteLine(): RouteOverlayBuilder {
  * and [driveBar] where its arrival bar was, whose times know nothing of the charging stops.
  */
 internal fun navigationComponents(
-    driveBar: @Composable (metersLeft: Double?, onEnd: () -> Unit, modifier: Modifier) -> Unit,
+    driveBar: @Composable (metersLeft: Double?, secondsLeft: Double?, onEnd: () -> Unit, modifier: Modifier) -> Unit,
 ) = NavigationViewComponentBuilder.Default(PowerTripNavigationTheme)
     .withInstructionsView { modifier, state ->
         state.visualInstruction?.let { instructions ->
@@ -136,7 +136,7 @@ internal fun navigationComponents(
             )
         }
     }
-    .withProgressView { modifier, state, onTapExit -> if (onTapExit != null) driveBar(state.progress?.distanceRemaining, onTapExit, modifier) }
+    .withProgressView { modifier, state, onTapExit -> if (onTapExit != null) driveBar(state.progress?.distanceRemaining, state.progress?.durationRemaining, onTapExit, modifier) }
 
 /** The clock [minutes] after the trip's plan was made. */
 @Composable
@@ -173,6 +173,8 @@ fun DriveBar(
     endLabel: StringResource = Res.string.active_route_end,
     /** `null` when [next] is where the drive ends. */
     tripEnd: TripEnd? = null,
+    /** Along the road to [next]; `null` until guidance knows. */
+    kmToNext: Double? = null,
 ) {
     val showStops = stringResource(Res.string.nav_stops)
     ElevatedCard(
@@ -188,14 +190,16 @@ fun DriveBar(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.height(IntrinsicSize.Min).padding(start = 20.dp),
         ) {
-            if (next != null) {
-                val index = next.stopIndex
-                if (index != null) {
-                    RankBadge(index, MaterialTheme.colorScheme.primary, textColor = MaterialTheme.colorScheme.onPrimary)
-                } else {
-                    Icon(Icons.Filled.Place, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
+            if (next != null && kmToNext != null) {
+                val distance = if (kmToNext < 10) kmToNext.oneDecimal() else kmToNext.roundToInt().toString()
+                val spoken = stringResource(Res.string.plan_result_distance, distance)
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.padding(end = 12.dp).widthIn(min = 40.dp).clearAndSetSemantics { contentDescription = spoken },
+                ) {
+                    Text(distance, style = MaterialTheme.typography.titleLarge.tabular, color = MaterialTheme.colorScheme.primary, maxLines = 1)
+                    Text(stringResource(Res.string.garage_range_unit), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Spacer(Modifier.width(12.dp))
             }
             Column(modifier = Modifier.weight(1f).padding(vertical = 8.dp)) {
                 if (next != null) {

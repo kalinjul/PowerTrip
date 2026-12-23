@@ -6,6 +6,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlin.math.roundToInt
+import org.julakali.powertrip.shared.domain.RangeCalculator
+import org.julakali.powertrip.shared.domain.VehicleRepository
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -40,7 +44,10 @@ data class NavigationArrival(
     val place: String?,
     /** `null` for a charger picked on the way: no plan says when. */
     val minutesFromStart: Double?,
+    /** For a charger picked on the way, only while the car measures its level. */
     val socPercent: Double?,
+    /** Along the plan's route; `null` for a charger picked on the way. */
+    val kmFromStart: Double?,
 )
 
 /** The drive stands at a charger and waits to go on. */
@@ -85,6 +92,7 @@ class TripNavigationViewModel(
     private val endTrip: EndTripInteractor,
     private val restoreTrip: RestoreTripInteractor,
     private val time: TimeProvider,
+    private val vehicles: VehicleRepository,
 ) : ViewModel() {
 
     private data class Drive(
@@ -107,9 +115,17 @@ class TripNavigationViewModel(
     private val events = MutableStateFlow<TripNavigationEvent?>(null)
     val event: StateFlow<TripNavigationEvent?> = events.asStateFlow()
 
-    val uiState: StateFlow<TripNavigationUiState> = combine(trips.state, drive) { state, drive ->
-        uiState(state.committed, drive)
-    }.stateIn(viewModelScope, WhileUiSubscribed, uiState(trips.state.value.committed, drive.value))
+    private val kmToNext = MutableStateFlow<Double?>(null)
+
+    // No plan covers a picked charger, so its arrival level is only known from a level the car measures.
+    private val detourSocPercent = combine(kmToNext, feature.currentEnergy, vehicles.vehicle) { km, energy, vehicle ->
+        if (km == null || vehicle == null || energy == null || !energy.reportedByCar) return@combine null
+        RangeCalculator.socOnArrivalPercent(vehicle, energy.socPercent, km).roundToInt().toDouble()
+    }.distinctUntilChanged()
+
+    val uiState: StateFlow<TripNavigationUiState> = combine(trips.state, drive, detourSocPercent) { state, drive, detourSoc ->
+        uiState(state.committed, drive, detourSoc)
+    }.stateIn(viewModelScope, WhileUiSubscribed, uiState(trips.state.value.committed, drive.value, null))
 
     init {
         // The next trip waits for its own start.
@@ -122,8 +138,14 @@ class TripNavigationViewModel(
         drive.update { it.copy(started = trips.state.value.committed != null || it.detour != null) }
     }
 
+    /** How far guidance still has to the waypoint it drives to; `null` while it has no route. */
+    fun onDriveProgress(kmToNext: Double?) {
+        this.kmToNext.value = kmToNext
+    }
+
     /** Drives to a charger the driver picked first; the trip, if there is one, goes on from there. */
     fun startTo(charger: ChargeSite) {
+        kmToNext.value = null
         val trip = trips.state.value.committed
         drive.update {
             val headedThere = it.detour == null && trip?.plan?.stops?.getOrNull(it.passedOf(trip))?.site?.id == charger.id
@@ -230,7 +252,7 @@ class TripNavigationViewModel(
         )
     }
 
-    private fun uiState(trip: CommittedTrip?, drive: Drive): TripNavigationUiState {
+    private fun uiState(trip: CommittedTrip?, drive: Drive, detourSocPercent: Double?): TripNavigationUiState {
         val passed = drive.passedOf(trip)
         val planned = trip?.plan?.let { plan ->
             plan.stops.mapIndexed { i, stop ->
@@ -240,10 +262,12 @@ class TripNavigationViewModel(
                     place = stop.site.address?.town,
                     minutesFromStart = stop.arrivalMinutesFromStart,
                     socPercent = stop.arrivalSocPercent,
+                    kmFromStart = stop.kmFromStart,
                 )
-            }.drop(passed) + (plan.destination.position to NavigationArrival(null, plan.destination.name, null, plan.totalMinutes, plan.arrivalSocPercent))
+            }.drop(passed) + (plan.destination.position to
+                NavigationArrival(null, plan.destination.name, null, plan.totalMinutes, plan.arrivalSocPercent, plan.route.distanceKm))
         }.orEmpty()
-        val detour = drive.detour?.let { it.position to NavigationArrival(null, it.operator ?: it.name, it.address?.town, null, null) }
+        val detour = drive.detour?.let { it.position to NavigationArrival(null, it.operator ?: it.name, it.address?.town, null, detourSocPercent, null) }
         val ahead = listOfNotNull(detour) + planned
         val target = ahead.takeIf { it.isNotEmpty() }?.let {
             NavigationTarget(

@@ -41,6 +41,10 @@ data class BackendConfig(baseUrl: String, token: String)
 // A feature the caller owns and closes: the car session's, with the car's battery.
 fun Koin.newChargeStopsFeature(locationSource, hardwareSoCSource = null): ChargeStopsFeature
 
+// One per process. A car session wraps its battery source with relaying(), so
+// the phone's feature sees the measured level too; disconnected() when it ends.
+class CarSoCRelay : SoCSource { fun relaying(source: SoCSource): SoCSource; fun disconnected() }
+
 // So Android and iOS show the same lines.
 object ChargeStopFormatter {
     fun primaryLine(stop: ChargeStop): String    // "12 km · CCS 150 kW"

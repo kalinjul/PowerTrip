@@ -57,15 +57,15 @@ fun NavigationRerouteFailedPreview() = Screen(NavigationSessionState.Navigating(
 fun NavigationReroutingPreview() = Screen(NavigationSessionState.Navigating(routeOutdated = true, rerouting = true))
 
 @Composable
-private fun Bar(next: NavigationArrival) {
-    PreviewScaffold { DriveBar(next, arrivalTime = "10:47", onShowStops = {}, onEnd = {}, modifier = Modifier.width(400.dp)) }
+private fun Bar(next: NavigationArrival, kmToNext: Double) {
+    PreviewScaffold { DriveBar(next, arrivalTime = "10:47", onShowStops = {}, onEnd = {}, modifier = Modifier.width(400.dp), kmToNext = kmToNext) }
 }
 
 @PreviewTest
 @Preview(name = "navigation-next-stop-light", locale = "de", showBackground = true)
 @Preview(name = "navigation-next-stop-dark", locale = "de", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
-fun NavigationNextStopPreview() = Bar(NavigationArrival(stopIndex = 1, name = "EnBW", place = "Barsbüttel", minutesFromStart = 4.0, socPercent = 39.0))
+fun NavigationNextStopPreview() = Bar(NavigationArrival(stopIndex = 1, name = "EnBW", place = "Barsbüttel", minutesFromStart = 4.0, socPercent = 39.0, kmFromStart = 12.0), kmToNext = 3.4)
 
 @PreviewTest
 @Preview(name = "navigation-trip-end-light", locale = "de", showBackground = true)
@@ -74,12 +74,13 @@ fun NavigationNextStopPreview() = Bar(NavigationArrival(stopIndex = 1, name = "E
 fun NavigationTripEndPreview() {
     PreviewScaffold {
         DriveBar(
-            NavigationArrival(stopIndex = 2, name = "EnBW", place = "Bad Segeberg", minutesFromStart = 4.0, socPercent = 21.0),
+            NavigationArrival(stopIndex = 2, name = "EnBW", place = "Bad Segeberg", minutesFromStart = 4.0, socPercent = 21.0, kmFromStart = 60.0),
             arrivalTime = "18:39",
             onShowStops = {},
             onEnd = {},
             modifier = Modifier.width(400.dp),
             tripEnd = TripEnd("Kopenhagen", arrivalTime = "23:20", kmLeft = 344),
+            kmToNext = 47.0,
         )
     }
 }
@@ -89,7 +90,7 @@ fun NavigationTripEndPreview() {
 @Preview(name = "navigation-last-leg-dark", locale = "de", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 fun NavigationLastLegPreview() =
-    Bar(NavigationArrival(stopIndex = null, name = "Heikendorf, Schleswig-Holstein, Deutschland", place = null, minutesFromStart = 94.0, socPercent = 41.0))
+    Bar(NavigationArrival(stopIndex = null, name = "Heikendorf, Schleswig-Holstein, Deutschland", place = null, minutesFromStart = 94.0, socPercent = 41.0, kmFromStart = 90.0), kmToNext = 128.0)
 
 @PreviewTest
 @Preview(name = "navigation-stop-reached-light", locale = "de", showBackground = true)
@@ -116,12 +117,13 @@ fun NavigationStopReachedPreview() {
 fun NavigationChargerFirstPreview() {
     PreviewScaffold {
         DriveBar(
-            NavigationArrival(stopIndex = null, name = "EnBW", place = "Glinde", minutesFromStart = null, socPercent = null),
-            arrivalTime = null,
+            NavigationArrival(stopIndex = null, name = "EnBW", place = "Glinde", minutesFromStart = null, socPercent = 48.0, kmFromStart = null),
+            arrivalTime = "10:52",
             onShowStops = {},
             onEnd = {},
             modifier = Modifier.width(400.dp),
-            tripEnd = TripEnd("Kiel", arrivalTime = null, kmLeft = 87, afterPickedCharger = true),
+            tripEnd = TripEnd("Kiel", arrivalTime = null, kmLeft = null, afterPickedCharger = true),
+            kmToNext = 3.4,
         )
     }
 }

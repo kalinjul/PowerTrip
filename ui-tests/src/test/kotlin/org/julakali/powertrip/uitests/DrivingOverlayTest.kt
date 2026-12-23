@@ -103,11 +103,12 @@ class DrivingOverlayTest {
         assertEquals(1, recentered)
     }
 
-    private val nextStop = NavigationArrival(stopIndex = 1, name = "EnBW", place = "Barsbüttel", minutesFromStart = 4.0, socPercent = 39.4)
+    private val nextStop = NavigationArrival(stopIndex = 1, name = "EnBW", place = "Barsbüttel", minutesFromStart = 4.0, socPercent = 39.4, kmFromStart = 12.0)
 
     @Test
-    fun `the bar under the map says which stop comes next, when, and with how much battery`() {
-        compose.setThemedContent { DriveBar(nextStop, arrivalTime = "10:47", onShowStops = {}, onEnd = {}) }
+    fun `the bar under the map says which stop comes next, when, with how much battery and how far it is`() {
+        compose.setThemedContent { DriveBar(nextStop, arrivalTime = "10:47", onShowStops = {}, onEnd = {}, kmToNext = 47.3) }
+        compose.onNodeWithContentDescription("47 km").assertIsDisplayed()
         compose.onNodeWithText("EnBW").assertIsDisplayed()
         compose.onNodeWithText("Barsbüttel").assertIsDisplayed()
         compose.onNodeWithText("10:47").assertIsDisplayed()
@@ -159,19 +160,20 @@ class DrivingOverlayTest {
     )
 
     @Test
-    fun `a picked charger's bar shows the trip waiting behind it`() {
+    fun `a picked charger's bar says how far the charger is, and shows the trip waiting behind it`() {
         compose.setThemedContent {
             DriveBar(
-                NavigationArrival(null, "EnBW", "Glinde", null, null),
+                NavigationArrival(null, "EnBW", "Glinde", null, null, null),
                 arrivalTime = null,
                 onShowStops = {},
                 onEnd = {},
                 endLabel = Res.string.nav_drop_charger,
-                tripEnd = TripEnd("Kiel", arrivalTime = null, kmLeft = 87, afterPickedCharger = true),
+                tripEnd = TripEnd("Kiel", arrivalTime = null, kmLeft = null, afterPickedCharger = true),
+                kmToNext = 3.0,
             )
         }
         compose.onNodeWithText(compose.string(Res.string.nav_then_to, "Kiel")).assertIsDisplayed()
-        compose.onNodeWithText("87 km").assertIsDisplayed()
+        compose.onNodeWithContentDescription("3 km").assertIsDisplayed()
         compose.onNodeWithContentDescription(compose.string(Res.string.nav_drop_charger)).assertIsDisplayed()
     }
 

@@ -1,5 +1,9 @@
 package org.julakali.powertrip.shared.ui
 
+import kotlinx.coroutines.flow.MutableStateFlow
+import org.julakali.powertrip.shared.domain.EnergyState
+import org.julakali.powertrip.shared.domain.SoCSource
+import org.julakali.powertrip.shared.domain.SoCSourceKind
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -104,10 +108,16 @@ class TripNavigationViewModelTest {
         }
     }
 
+    private val carLevel = MutableStateFlow<EnergyState?>(null)
+
     private val feature = ChargeStopsFeature(
         locationSource = object : LocationSource {
             override val updates = fixes
             override suspend fun currentFix() = null
+        },
+        socSource = object : SoCSource {
+            override val kind = SoCSourceKind.CAR_HARDWARE
+            override val energy = carLevel
         },
         parentScope = CoroutineScope(Dispatchers.Unconfined),
     ).also { it.start() }
@@ -130,6 +140,7 @@ class TripNavigationViewModelTest {
             EndTripInteractor(trips),
             RestoreTripInteractor(trips),
             time = { 7L },
+            vehicles = vehicles,
         ),
     )
 
@@ -228,6 +239,30 @@ class TripNavigationViewModelTest {
     }
 
     @Test
+    fun `a picked charger's arrival level comes from the level the car measures`() = runBlocking {
+        vehicles.setVehicle(VehicleProfile("Testwagen", 77.0, 18.0, setOf(ConnectorType.CCS2)))
+        carLevel.value = EnergyState(50.0, SoCSourceKind.CAR_HARDWARE, 0L)
+        val viewModel = drivingTwoStops()
+
+        viewModel.startTo(ChargeSite(id = "x", name = "Picked", operator = null, position = hamburg, connectors = emptyList()))
+        viewModel.onDriveProgress(42.8)
+
+        assertEquals(40.0, viewModel.uiState.await { it.target?.arrivals?.first()?.socPercent != null }.target?.arrivals?.first()?.socPercent)
+    }
+
+    @Test
+    fun `a picked charger has no arrival level while the car measures none`() = runBlocking {
+        vehicles.setVehicle(VehicleProfile("Testwagen", 77.0, 18.0, setOf(ConnectorType.CCS2)))
+        vehicles.setManualSocPercent(50.0)
+        val viewModel = drivingTwoStops()
+
+        viewModel.startTo(ChargeSite(id = "x", name = "Picked", operator = null, position = hamburg, connectors = emptyList()))
+        viewModel.onDriveProgress(42.8)
+
+        assertNull(viewModel.uiState.await { it.target?.arrivals?.first()?.name == "Picked" }.target?.arrivals?.first()?.socPercent)
+    }
+
+    @Test
     fun `a picked charger without a trip is a drive of its own, over once left`() = runBlocking {
         val viewModel = viewModel()
         val picked = ChargeSite(id = "x", name = "Picked", operator = null, position = hamburg, connectors = emptyList())
@@ -248,16 +283,16 @@ class TripNavigationViewModelTest {
     }
 
     @Test
-    fun `every waypoint comes with when the driver gets there and with how much battery`() = runBlocking {
+    fun `every waypoint comes with when the driver gets there, with how much battery and how far along the route`() = runBlocking {
         commit(plan(stop("a", kassel, 300.0), stop("b", wuerzburg, 500.0)))
 
         val target = viewModel().uiState.await { it.target != null }.target!!
 
         assertEquals(
             listOf(
-                NavigationArrival(stopIndex = 1, name = "a", place = null, minutesFromStart = 280.0, socPercent = 15.0),
-                NavigationArrival(stopIndex = 2, name = "b", place = null, minutesFromStart = 480.0, socPercent = 15.0),
-                NavigationArrival(stopIndex = null, name = "München", place = null, minutesFromStart = 510.0, socPercent = 30.0),
+                NavigationArrival(stopIndex = 1, name = "a", place = null, minutesFromStart = 280.0, socPercent = 15.0, kmFromStart = 300.0),
+                NavigationArrival(stopIndex = 2, name = "b", place = null, minutesFromStart = 480.0, socPercent = 15.0, kmFromStart = 500.0),
+                NavigationArrival(stopIndex = null, name = "München", place = null, minutesFromStart = 510.0, socPercent = 30.0, kmFromStart = 776.0),
             ),
             target.arrivals,
         )

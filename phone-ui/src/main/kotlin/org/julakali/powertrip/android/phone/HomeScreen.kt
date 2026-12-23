@@ -1,6 +1,8 @@
 package org.julakali.powertrip.android.phone
 
 import kotlin.math.roundToInt
+import java.time.LocalTime
+import androidx.compose.ui.platform.LocalContext
 import android.content.res.Configuration
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
@@ -159,6 +161,8 @@ fun HomeRoute(
     chargerFirst: Boolean,
     /** The drive's own fixes, every second. */
     onDriveFix: (Fix) -> Unit,
+    /** How far guidance still has to go, in km; `null` without a route. */
+    onDriveProgress: (Double?) -> Unit,
     onContinueDriving: () -> Unit,
     onEndDriving: () -> Unit,
     /** The trip's stops, asked for during a drive. */
@@ -197,6 +201,7 @@ fun HomeRoute(
         drivingTo = drivingTo,
         atStop = atStop,
         chargerFirst = chargerFirst,
+        onDriveProgress = onDriveProgress,
         onContinueDriving = onContinueDriving,
         sessionState = sessionState,
         navigation = session,
@@ -285,6 +290,7 @@ fun HomeScreen(
     drivingTo: NavigationTarget? = null,
     atStop: StopReached? = null,
     chargerFirst: Boolean = false,
+    onDriveProgress: (Double?) -> Unit = {},
     onContinueDriving: () -> Unit = {},
     sessionState: NavigationSessionState = NavigationSessionState.Idle,
     /** What the map navigates with; `null` where no map renders. */
@@ -304,13 +310,22 @@ fun HomeScreen(
     val camera = rememberHomeCamera(uiState.position)
     val scope = rememberCoroutineScope()
 
-    val driveBar: @Composable (metersLeft: Double?, onEnd: () -> Unit, barModifier: Modifier) -> Unit = { metersLeft, onEnd, barModifier ->
+    // Picking a charger or re-planning keeps the old route guided until the new one comes, or for good when it doesn't.
+    val guidedToNext = drivingTo != null && (sessionState as? NavigationSessionState.Navigating)?.to == drivingTo.waypoints.take(1)
+    val driveBar: @Composable (metersLeft: Double?, secondsLeft: Double?, onEnd: () -> Unit, barModifier: Modifier) -> Unit = { guidedMeters, guidedSeconds, onEnd, barModifier ->
+        val metersLeft = guidedMeters?.takeIf { guidedToNext }
+        val secondsLeft = guidedSeconds?.takeIf { guidedToNext }
         val next = drivingTo?.arrivals?.firstOrNull()
         val end = drivingTo?.arrivals?.takeIf { it.size > 1 }?.last()
         val barDensity = LocalDensity.current
-        DisposableEffect(Unit) { onDispose { onFloatingControlsHeight(0.dp) } }
+        DisposableEffect(Unit) { onDispose { onFloatingControlsHeight(0.dp); onDriveProgress(null) } }
+        LaunchedEffect(metersLeft) { onDriveProgress(metersLeft?.let { it / 1000 }) }
+        val context = LocalContext.current
         DriveBar(
-            next, next?.minutesFromStart?.let { drivingTo.clockAfter(it) }, onShowStops = { if (activeRouteEnabled) onShowStops() }, onEnd = onEnd,
+            next,
+            // No plan times a picked charger; guidance does.
+            next?.minutesFromStart?.let { drivingTo.clockAfter(it) } ?: secondsLeft?.let { etaText(context, it / 60, LocalTime.now()) },
+            onShowStops = { if (activeRouteEnabled) onShowStops() }, onEnd = onEnd,
             // A snackbar goes above the bar, not over it.
             modifier = barModifier.onGloballyPositioned { bar ->
                 val screenHeight = bar.findRootCoordinates().size.height
@@ -322,10 +337,14 @@ fun HomeScreen(
                     name = drivingTo.destinationName,
                     // The plan's times leave out the detour to a picked charger.
                     arrivalTime = it.minutesFromStart?.takeUnless { chargerFirst }?.let { minutes -> drivingTo.clockAfter(minutes) },
-                    kmLeft = metersLeft?.let { meters -> (meters / 1000).roundToInt() },
+                    kmLeft = metersLeft?.let { meters ->
+                        val beyondNext = (it.kmFromStart ?: return@let null) - (next?.kmFromStart ?: return@let null)
+                        (meters / 1000 + beyondNext).roundToInt()
+                    },
                     afterPickedCharger = chargerFirst,
                 )
             },
+            kmToNext = metersLeft?.let { it / 1000 },
         )
     }
 
@@ -333,7 +352,7 @@ fun HomeScreen(
         if (navigation == null || LocalInspectionMode.current || !LocalMapRendering.current) {
             Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainer)) {
                 if (homeMode == HomeMode.DRIVING && atStop == null) {
-                    driveBar(null, onEndDriving, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
+                    driveBar(null, null, onEndDriving, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
                 }
             }
         } else {
