@@ -37,16 +37,32 @@ internal fun SiteRepository.chargeNowSlice(position: LatLon, filters: ChargeFilt
 /** How far ahead on the route "charge now" looks during a drive. */
 const val CHARGE_NOW_AHEAD_KM = 100.0
 
-/** The stretch of [route] ahead of [position], and how far along it a place lies. */
-internal class RouteAhead(route: Route, position: LatLon) {
+/** A stop this near counts as reached: the section that matters is the one after it. */
+private const val STOP_REACHED_KM = 1.0
+
+/**
+ * How far ahead a charger of the driver's networks may lie before other networks get a look in:
+ * a share of the section between two stops, but never past the middle of what is left of it.
+ */
+internal fun chargeNowReachKm(sectionKm: Double, remainingKm: Double): Double =
+    minOf((sectionKm * 0.15).coerceIn(10.0, 40.0), remainingKm / 2)
+
+/**
+ * The stretch of [route] ahead of [driver], and how far along it a place lies.
+ * [stops] are the trip's charging stops; the route's end is the last one.
+ */
+internal class RouteAhead(route: Route, private val driver: LatLon, stops: List<LatLon> = emptyList()) {
 
     private val points: List<LatLon>
     private val kmAt: List<Double>
     private val fromKm: Double
 
+    /** See [chargeNowReachKm]. */
+    val reachKm: Double
+
     init {
         val all = route.points
-        val from = all.indices.drop(1).minByOrNull { position.distanceKmToSegment(all[it - 1], all[it]) }?.minus(1) ?: 0
+        val from = all.indices.drop(1).minByOrNull { driver.distanceKmToSegment(all[it - 1], all[it]) }?.minus(1) ?: 0
         var walked = 0.0
         var to = from + 1
         while (to < all.lastIndex && walked < CHARGE_NOW_AHEAD_KM) {
@@ -55,11 +71,45 @@ internal class RouteAhead(route: Route, position: LatLon) {
         }
         points = all.subList(from, minOf(to, all.lastIndex) + 1)
         kmAt = points.runningFold(0.0 to points.first()) { (km, last), point -> km + last.distanceKmTo(point) to point }.drop(1).map { it.first }
-        fromKm = kmAlong(position)?.first ?: 0.0
+        fromKm = kmAlong(driver)?.first ?: 0.0
+
+        val whole = Measured(all)
+        val here = whole.kmOf(driver)
+        val stopsKm = stops.map(whole::kmOf).sorted()
+        val sectionStart = stopsKm.lastOrNull { it <= here + STOP_REACHED_KM } ?: 0.0
+        val sectionEnd = stopsKm.firstOrNull { it > here + STOP_REACHED_KM } ?: whole.lengthKm
+        reachKm = chargeNowReachKm(sectionKm = sectionEnd - sectionStart, remainingKm = sectionEnd - here)
+    }
+
+    /** A polyline with the road kilometre of each of its points. */
+    private class Measured(private val points: List<LatLon>) {
+        private val kmAt = points.runningFold(0.0 to points.first()) { (km, last), point -> km + last.distanceKmTo(point) to point }.drop(1).map { it.first }
+        val lengthKm: Double get() = kmAt.lastOrNull() ?: 0.0
+
+        fun kmOf(place: LatLon): Double {
+            if (points.size < 2) return 0.0
+            val segment = (1..points.lastIndex).minBy { place.distanceKmToSegment(points[it - 1], points[it]) }
+            return kmAt[segment - 1] + (kmAt[segment] - kmAt[segment - 1]) * place.projectionOnSegment(points[segment - 1], points[segment])
+        }
     }
 
     /** `null` when fewer than two points are left of the route. */
     val area: PolylineArea? = if (points.size >= 2) PolylineArea(points, STOP_BUFFER_KM) else null
+
+    /** The part of [area] within [reachKm]. */
+    val reachArea: PolylineArea?
+        get() {
+            if (points.size < 2) return null
+            val endKm = fromKm + reachKm
+            val last = kmAt.indexOfFirst { it >= endKm }.takeIf { it >= 1 } ?: return area
+            val fraction = (endKm - kmAt[last - 1]) / (kmAt[last] - kmAt[last - 1])
+            val end = LatLon(
+                lat = points[last - 1].lat + (points[last].lat - points[last - 1].lat) * fraction,
+                lon = points[last - 1].lon + (points[last].lon - points[last - 1].lon) * fraction,
+            )
+            val between = points.subList(0, last).filterIndexed { i, _ -> kmAt[i] > fromKm }
+            return PolylineArea(listOf(driver) + between + end, STOP_BUFFER_KM)
+        }
 
     /** Kilometres of road from the driver to [place]; `null` when it lies behind or off the route. */
     fun kmTo(place: LatLon): Double? {
@@ -77,18 +127,41 @@ internal class RouteAhead(route: Route, position: LatLon) {
     }
 }
 
-/** The stored sites "charge now" ranks from during a drive: the next ones along the route, capped. */
+/**
+ * The stored sites "charge now" ranks from during a drive: the next ones of the driver's networks
+ * along the route, and those of any network within [RouteAhead.reachKm], each capped.
+ */
 internal fun SiteRepository.chargeNowSlice(ahead: RouteAhead, filters: ChargeFilters, networks: NetworkPreferences): Flow<List<ChargeSite>> {
     val box = ahead.area?.boundingBox ?: return flowOf(emptyList())
+    fun List<ChargeSite>.nextAhead(withinKm: Double = CHARGE_NOW_AHEAD_KM) =
+        mapNotNull { site -> ahead.kmTo(site.position)?.takeIf { it <= withinKm }?.let { site to it } }.sortedBy { it.second }.take(CHARGE_NOW_SLICE).map { it.first }
+
     val anyNetwork = MapFilter(NetworkPreferences(), minPowerKw = filters.minPowerKw, slowMode = filters.slowMode)
-    val stored = if (filters.slowMode) {
-        storedSitesIn(box, anyNetwork)
-    } else {
-        combine(storedSitesIn(box, MapFilter(networks, minPowerKw = filters.minPowerKw, slowMode = false)), storedSitesIn(box, anyNetwork)) { matching, any ->
-            (matching + any).distinctBy { it.id }
-        }
-    }
-    return stored.map { sites ->
-        sites.mapNotNull { site -> ahead.kmTo(site.position)?.let { site to it } }.sortedBy { it.second }.take(CHARGE_NOW_SLICE).map { it.first }
-    }
+    if (filters.slowMode || !networks.isActive) return storedSitesIn(box, anyNetwork).map { it.nextAhead() }
+    val reachBox = ahead.reachArea?.boundingBox ?: box
+    return combine(
+        storedSitesIn(box, MapFilter(networks, minPowerKw = filters.minPowerKw, slowMode = false)),
+        storedSitesIn(reachBox, anyNetwork),
+    ) { wanted, any -> (wanted.nextAhead() + any.nextAhead(withinKm = ahead.reachKm)).distinctBy { it.id } }
 }
+
+/** [sites] of [chargeNowSlice] ranked for a drive, each with its live state from [statuses]. */
+internal fun RouteAhead.rank(
+    sites: List<ChargeSite>,
+    statuses: Map<String, List<ChargePointStatus>>,
+    filters: ChargeFilters,
+    networks: NetworkPreferences,
+): ChargeNowResult = ChargeNowRanker.rankOnRoute(
+    sites = sites,
+    filters = filters,
+    networks = networks,
+    availability = sites.availability(statuses, filters),
+    reachKm = reachKm,
+    kmAhead = { kmTo(it.position) ?: Double.MAX_VALUE },
+)
+
+/** By site id; a site without live state is absent. */
+internal fun List<ChargeSite>.availability(statuses: Map<String, List<ChargePointStatus>>, filters: ChargeFilters): Map<String, SiteAvailability> =
+    mapNotNull { site ->
+        site.liveStatusId?.let(statuses::get)?.let { SiteAvailability.of(it, filters.slowMode, filters.minPowerKw) }?.let { site.id to it }
+    }.toMap()

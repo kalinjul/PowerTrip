@@ -52,24 +52,7 @@ object ChargeNowRanker {
         availability: Map<String, SiteAvailability> = emptyMap(),
         distanceKm: (ChargeSite) -> Double = { position.distanceKmTo(it.position) },
     ): ChargeNowResult {
-        val candidates = sites.mapNotNull { site ->
-            val live = availability[site.id]
-            if (live == SiteAvailability.OutOfOrder) return@mapNotNull null
-            // AC mode browses the slow posts, any connector; otherwise "charge now" means fast
-            // charging on CCS2 or NACS, and the driver's minimum is a hard line: a weaker post
-            // is never a recommendation.
-            val maxPower = if (filters.slowMode) {
-                site.maxPowerKw?.takeIf { it < MIN_DC_POWER_KW }
-            } else {
-                site.maxDcPowerKw?.takeIf { it >= maxOf(MIN_DC_POWER_KW, filters.minPowerKw) }
-            } ?: return@mapNotNull null
-            ChargeNowCandidate(
-                site = site,
-                distanceKm = distanceKm(site),
-                maxPowerKw = maxPower,
-                availability = live as? SiteAvailability.Live,
-            )
-        }
+        val candidates = candidates(sites, filters, availability, distanceKm)
 
         // Only the networks give way, and only when they were asked for; AC mode ignores them.
         val ladder = if (networks.isActive && !filters.slowMode) {
@@ -95,5 +78,55 @@ object ChargeNowRanker {
         }
         // Unreachable: the loop always returns on its last iteration.
         return ChargeNowResult(emptyList(), RelaxedFilter.entries.toList())
+    }
+
+    /**
+     * During a drive, in the order the route passes them: the driver's networks as far as
+     * [reachKm], the rest of them after. With none of them free that near, every network counts.
+     */
+    fun rankOnRoute(
+        sites: List<ChargeSite>,
+        filters: ChargeFilters,
+        networks: NetworkPreferences,
+        availability: Map<String, SiteAvailability> = emptyMap(),
+        reachKm: Double,
+        kmAhead: (ChargeSite) -> Double,
+    ): ChargeNowResult {
+        val all = candidates(sites, filters, availability, kmAhead).sortedBy { it.distanceKm }
+        val picky = networks.isActive && !filters.slowMode
+        val wanted = if (picky) all.filter { networks.allowsSite(it.site) } else all
+        val near = wanted.filter { !it.isFull && (!picky || it.distanceKm <= reachKm) }
+        val widened = picky && near.isEmpty()
+        val listed = if (widened) all else wanted
+        val hits = (if (widened) all.filter { !it.isFull } else near).take(MAX_RESULTS)
+        return ChargeNowResult(
+            candidates = hits,
+            relaxed = if (widened) listOf(RelaxedFilter.NETWORKS) else emptyList(),
+            more = listed - hits.toSet(),
+        )
+    }
+
+    private fun candidates(
+        sites: List<ChargeSite>,
+        filters: ChargeFilters,
+        availability: Map<String, SiteAvailability>,
+        distanceKm: (ChargeSite) -> Double,
+    ): List<ChargeNowCandidate> = sites.mapNotNull { site ->
+        val live = availability[site.id]
+        if (live == SiteAvailability.OutOfOrder) return@mapNotNull null
+        // AC mode browses the slow posts, any connector; otherwise "charge now" means fast
+        // charging on CCS2 or NACS, and the driver's minimum is a hard line: a weaker post
+        // is never a recommendation.
+        val maxPower = if (filters.slowMode) {
+            site.maxPowerKw?.takeIf { it < MIN_DC_POWER_KW }
+        } else {
+            site.maxDcPowerKw?.takeIf { it >= maxOf(MIN_DC_POWER_KW, filters.minPowerKw) }
+        } ?: return@mapNotNull null
+        ChargeNowCandidate(
+            site = site,
+            distanceKm = distanceKm(site),
+            maxPowerKw = maxPower,
+            availability = live as? SiteAvailability.Live,
+        )
     }
 }

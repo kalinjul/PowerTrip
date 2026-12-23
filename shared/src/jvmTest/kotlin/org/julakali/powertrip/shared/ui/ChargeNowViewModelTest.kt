@@ -38,6 +38,10 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.withTimeoutOrNull
+import org.julakali.powertrip.shared.domain.NetworkPreferences
 import kotlin.test.assertTrue
 
 class ChargeNowViewModelTest {
@@ -70,10 +74,12 @@ class ChargeNowViewModelTest {
     private val nearby = site("near", 1.0)
     private val further = site("further", 3.0)
     private val store = MutableStateFlow<List<ChargeSite>>(emptyList())
+    private var loading: CompletableDeferred<Unit>? = null
     private val repository = object : SiteRepository {
         override suspend fun covers(area: SearchArea, networkKeys: Set<String>): Boolean = true
         override suspend fun storedSites(ids: Set<String>): Map<String, ChargeSite> = emptyMap()
         override suspend fun load(area: SearchArea, networkKeys: Set<String>) {
+            loading?.await()
             store.update { listOf(nearby, further) }
         }
 
@@ -148,6 +154,32 @@ class ChargeNowViewModelTest {
         val open = viewModel.awaitOpen { it.result?.isEmpty == false }
         assertTrue(open.alongRoute)
         assertEquals(listOf("near", "further"), open.result?.candidates?.map { it.site.id })
+    }
+
+    /** What the store holds of other networks is chance until the refill has asked for them. */
+    @Test
+    fun `during a drive other networks are only listed once the refill is through`() = runBlocking<Unit> {
+        val destination = Destination("München", LatLon(here.lat + 2.0, here.lon))
+        val plan = TripPlan(
+            route = Route(listOf(LatLon(here.lat - 0.1, here.lon), destination.position), distanceKm = 233.0, durationMinutes = 140.0),
+            destination = destination,
+            stops = emptyList(),
+            driveMinutes = 140.0,
+            chargeMinutes = 0.0,
+            arrivalSocPercent = 30.0,
+        )
+        trips.update { it.committed(CommittedTrip(plan, startSocPercent = 60.0, committedAtEpochMillis = 1L)) }
+        preferences.setNetworks(NetworkPreferences(onlyPreferred = true, preferredOperators = setOf("ionity")))
+        store.value = listOf(nearby)
+        loading = CompletableDeferred()
+        fixes.emit(Fix(here, null, null, 0L))
+        val viewModel = viewModel()
+
+        viewModel.onSheetOpenedWhileDriving()
+
+        assertNull(withTimeoutOrNull(300) { viewModel.awaitOpen { it.result != null } })
+        loading?.complete(Unit)
+        assertEquals(listOf("near", "further"), viewModel.awaitOpen { it.result != null }.result?.candidates?.map { it.site.id })
     }
 
     @Test

@@ -10,6 +10,7 @@ import org.julakali.powertrip.shared.domain.usecases.RefreshChargeNowInteractor
 import org.julakali.powertrip.shared.domain.usecases.RouteToChargerInteractor
 import org.julakali.powertrip.shared.domain.LatLon
 import org.julakali.powertrip.shared.domain.Route
+import org.julakali.powertrip.shared.domain.TripPlan
 import org.julakali.powertrip.shared.domain.TripRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -93,6 +94,8 @@ class ChargeNowViewModel(
             result == null -> ChargeNowUiState.NoPosition
             // Nothing stored yet: wait for the refill rather than say "nothing nearby".
             result.isEmpty && refreshing -> ChargeNowUiState.Loading
+            // Other networks are on their way; what the store holds of them is a matter of chance.
+            alongRoute.value && result.relaxed.isNotEmpty() && refreshing -> ChargeNowUiState.Loading
             else -> ChargeNowUiState.Ready(result)
         }
     }.onStart { emit(ChargeNowUiState.Loading) }
@@ -101,19 +104,20 @@ class ChargeNowViewModel(
     fun onSheetOpened() = openSheet(along = null)
 
     /** Opened during a drive: rank what lies ahead on the trip, or around when there is none. */
-    fun onSheetOpenedWhileDriving() = openSheet(along = trips.state.value.committed?.plan?.route)
+    fun onSheetOpenedWhileDriving() = openSheet(along = trips.state.value.committed?.plan)
 
-    private fun openSheet(along: Route?) {
+    private fun openSheet(along: TripPlan?) {
+        val stops = along?.stops.orEmpty().map { it.site.position }
         val position = feature.currentFix.value?.position
         alongRoute.value = along != null
         openedAt = position
         selectedSiteId.value = null
         forgetRoute()
-        observeChargeNow(ChargeNowObserver.Params(position, along))
+        observeChargeNow(ChargeNowObserver.Params(position, along?.route, stops))
         refreshJob?.cancel()
         // A failed refill leaves the stored sites to rank.
         refreshJob = position?.let {
-            viewModelScope.launch { refreshChargeNow(RefreshChargeNowInteractor.Params(it, along)) }
+            viewModelScope.launch { refreshChargeNow(RefreshChargeNowInteractor.Params(it, along?.route, stops)) }
         }
         open.value = true
     }

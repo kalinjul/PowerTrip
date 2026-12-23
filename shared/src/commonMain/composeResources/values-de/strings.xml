@@ -268,6 +268,7 @@
     <string name="cn_subtitle_route">Nächste Ladestationen auf deiner Route</string>
     <string name="cn_empty_route">Keine Schnelllader auf den nächsten 100 km deiner Route.</string>
     <string name="cn_more_route">Weiter auf der Route</string>
+    <string name="cn_widened_route">Keine Ladestationen deiner Netzwerke sind nah genug, deshalb auch andere Netzwerke.</string>
     <string name="cn_close">Jetzt laden schließen</string>
 
     <!-- Phone: garage -->

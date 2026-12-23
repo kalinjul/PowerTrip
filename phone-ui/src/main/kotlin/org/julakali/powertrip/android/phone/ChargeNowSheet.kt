@@ -68,6 +68,7 @@ import org.julakali.powertrip.shared.resources.cn_distance_power
 import org.julakali.powertrip.shared.resources.cn_empty
 import org.julakali.powertrip.shared.resources.cn_empty_route
 import org.julakali.powertrip.shared.resources.cn_subtitle_route
+import org.julakali.powertrip.shared.resources.cn_widened_route
 import org.julakali.powertrip.shared.resources.cn_more_route
 import org.julakali.powertrip.shared.resources.fmt_available_of
 import org.julakali.powertrip.shared.resources.cn_more
@@ -199,22 +200,27 @@ fun ChargeNowSheetContent(
                     )
                     return@Column
                 }
+                val widenedOnRoute = alongRoute && result.relaxed.isNotEmpty()
                 // Relaxed filters are context, not an error: same line, same tone.
                 Text(
                     stringResource(
                         when {
-                            result.relaxed.isNotEmpty() -> Res.string.cn_relaxed
                             alongRoute -> Res.string.cn_subtitle_route
+                            result.relaxed.isNotEmpty() -> Res.string.cn_relaxed
                             else -> Res.string.cn_subtitle
                         },
                     ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                // Still the next chargers on the route, in one list, with a word on why other networks are in it.
+                if (widenedOnRoute) {
+                    Text(stringResource(Res.string.cn_widened_route), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 val listState = rememberLazyListState()
                 val onScreen = remember { ListOnScreen() }
                 val navigationBar = WindowInsets.navigationBars.getBottom(LocalDensity.current)
-                ScrollToSelected(listState, onScreen, result, selectedSiteId)
+                ScrollToSelected(listState, onScreen, result, selectedSiteId, moreLabelled = !widenedOnRoute)
                 LazyColumn(
                     state = listState,
                     verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -227,7 +233,7 @@ fun ChargeNowSheetContent(
                         ChargeNowCard(index + 1, candidate, candidate.site.id == selectedSiteId, onNavigate, onOpen)
                     }
                     if (result.more.isNotEmpty()) {
-                        item { SectionLabel(stringResource(if (alongRoute) Res.string.cn_more_route else Res.string.cn_more), modifier = Modifier.padding(top = 8.dp)) }
+                        if (!widenedOnRoute) item { SectionLabel(stringResource(if (alongRoute) Res.string.cn_more_route else Res.string.cn_more), modifier = Modifier.padding(top = 8.dp)) }
                         itemsIndexed(result.more, key = { _, c -> "more-${c.site.id}" }) { index, candidate ->
                             ChargeNowCard(
                                 rank = result.candidates.size + index + 1,
@@ -259,11 +265,11 @@ private class ListOnScreen {
 
 /** A marker tapped on the map selects a card that may be scrolled away or below the screen edge. */
 @Composable
-private fun ScrollToSelected(listState: LazyListState, onScreen: ListOnScreen, result: ChargeNowResult, selectedSiteId: String?) {
+private fun ScrollToSelected(listState: LazyListState, onScreen: ListOnScreen, result: ChargeNowResult, selectedSiteId: String?, moreLabelled: Boolean) {
     LaunchedEffect(selectedSiteId) {
         val rank = selectedSiteId?.let(result::rankOf) ?: return@LaunchedEffect
         // The "more" label sits between the two lists.
-        val index = if (rank <= result.candidates.size) rank - 1 else rank
+        val index = if (rank <= result.candidates.size || !moreLabelled) rank - 1 else rank
         val item = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }
         val inSight = item != null && item.offset >= 0 && onScreen.top + item.offset + item.size <= onScreen.bottom
         if (!inSight) listState.animateScrollToItem(index)
