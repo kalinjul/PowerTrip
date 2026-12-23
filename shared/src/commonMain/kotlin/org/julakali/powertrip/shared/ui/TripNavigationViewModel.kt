@@ -21,6 +21,7 @@ import org.julakali.powertrip.shared.domain.Fix
 import org.julakali.powertrip.shared.domain.LatLon
 import org.julakali.powertrip.shared.domain.StopArrival
 import org.julakali.powertrip.shared.domain.TimeProvider
+import org.julakali.powertrip.shared.domain.TripPlanResult
 import org.julakali.powertrip.shared.domain.TripRepository
 import org.julakali.powertrip.shared.domain.reportedByCar
 import org.julakali.powertrip.shared.domain.usecases.EndTripInteractor
@@ -106,6 +107,8 @@ class TripNavigationViewModel(
         val passed: Int = 0,
         val passedOf: Long? = null,
         val atStop: StopReached? = null,
+        /** The level known when [atStop] was reached; a different one on leaving was typed in there. */
+        val levelAtStop: Double? = null,
     ) {
         fun passedOf(trip: CommittedTrip?): Int = passed.takeIf { trip != null && passedOf == trip.committedAtEpochMillis } ?: 0
 
@@ -191,6 +194,9 @@ class TripNavigationViewModel(
     fun continueDrive() {
         val trip = trips.state.value.committed
         val reached = drive.value.atStopOf(trip) ?: return
+        val level = feature.currentEnergy.value
+        // The car's level, or one the driver typed in at the stop, beats what the plan charged or an assumption.
+        val levelKnown = level.reportedByCar || level?.socPercent != drive.value.levelAtStop
         drive.update {
             when {
                 reached.planCommittedAt == null -> it.copy(detour = null, atStop = null, started = trip != null)
@@ -201,10 +207,11 @@ class TripNavigationViewModel(
         val from = lastFix?.position ?: reached.position
         // A failed re-plan leaves the old plan's remaining stops to drive.
         viewModelScope.launch {
-            val measured = feature.currentEnergy.value.reportedByCar
-            val charged = (reached.chargeToPercent ?: DEFAULT_ASSUMED_SOC_PERCENT).takeUnless { measured }
-            if (!measured && reached.chargeToPercent == null) events.value = TripNavigationEvent.LevelAssumed(DEFAULT_ASSUMED_SOC_PERCENT)
-            replanCommittedTrip(ReplanCommittedTripInteractor.Params(from, charged))
+            val charged = (reached.chargeToPercent ?: DEFAULT_ASSUMED_SOC_PERCENT).takeUnless { levelKnown }
+            val result = replanCommittedTrip(ReplanCommittedTripInteractor.Params(from, charged)).getOrNull()
+            if (charged != null && reached.chargeToPercent == null && result is TripPlanResult.Planned) {
+                events.value = TripNavigationEvent.LevelAssumed(charged)
+            }
         }
     }
 
@@ -228,7 +235,7 @@ class TripNavigationViewModel(
             return
         }
         if (StopArrival.reached(fix, next.position)) {
-            drive.update { it.copy(atStop = next.copy(arrivedAtEpochMillis = time.nowMillis())) }
+            drive.update { it.copy(atStop = next.copy(arrivedAtEpochMillis = time.nowMillis()), levelAtStop = feature.currentEnergy.value?.socPercent) }
         }
     }
 

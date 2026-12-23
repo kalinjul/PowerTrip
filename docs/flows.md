@@ -27,7 +27,7 @@ flowchart TD
     own --> live[Fetch free points]
     live --> near{One of them with a free point<br/>within reach?}
     near -- yes --> normal[Top 3: the driver's networks within reach,<br/>full ones in their place<br/>Further along: the driver's networks beyond]
-    near -- no --> others[Fetch every network<br/>for the part of the route within reach]
+    near -- "no, also when it turns out<br/>while the sheet is open" --> others[Fetch every network<br/>for the part of the route within reach]
     others --> widened[One list in route order:<br/>every network within reach,<br/>then the driver's networks beyond<br/>Note: other networks are shown too]
 ```
 
@@ -52,11 +52,11 @@ flowchart TD
     go --> pickedQ{Was it a<br/>picked charger?}
 
     pickedQ -- "yes, no trip behind it" --> over([Drive over])
-    pickedQ -- "yes, trip behind it" --> carA{Car reports<br/>its level?}
-    carA -- yes --> lvlCar[Plan from the car's level]
-    carA -- no --> lvl80[Plan from 80 %,<br/>snackbar says so]
+    pickedQ -- "yes, trip behind it" --> carA{Car reports its level, or the<br/>driver typed one in at the stop?}
+    carA -- yes --> lvlCar[Plan from that level]
+    carA -- no --> lvl80[Plan from 80 %; a snackbar<br/>says so once the plan is there]
 
-    pickedQ -- "no, planned stop" --> carB{Car reports<br/>its level?}
+    pickedQ -- "no, planned stop" --> carB{Car reports its level, or the<br/>driver typed one in at the stop?}
     carB -- yes --> lvlCar
     carB -- no --> lvlPlan[Plan from the level the plan<br/>charges to at this stop]
 

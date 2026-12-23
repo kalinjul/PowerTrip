@@ -123,7 +123,7 @@ extension Fixtures {
     ) -> HomeUiState {
         HomeUiState(
             position: position,
-            chargers: nil,
+            chargers: [],
             belowMinZoom: belowMinZoom,
             selectedStop: nil,
             selectedStopLive: nil,
