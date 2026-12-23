@@ -393,6 +393,7 @@
     <string name="nav_continue">Weiterfahren</string>
     <string name="nav_continue_here">Hier weiterfahren</string>
     <string name="nav_arrived">Ziel erreicht</string>
+    <string name="nav_level_assumed">Weiter geplant mit %1$d% Akku, da das Auto keinen Ladestand meldet</string>
     <string name="nav_drop_charger">Ladestation entfernen</string>
     <string name="nav_charger_dropped">Ladestation entfernt, zurück auf der Route</string>
     <string name="nav_then_to">Danach weiter nach %1$s</string>

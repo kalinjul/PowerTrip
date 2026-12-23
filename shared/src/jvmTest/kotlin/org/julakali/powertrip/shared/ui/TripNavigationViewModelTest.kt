@@ -238,6 +238,37 @@ class TripNavigationViewModelTest {
         assertEquals("c", viewModel.uiState.await { it.atStop == null && it.target?.arrivals?.first()?.name == "c" }.target?.arrivals?.first()?.name)
     }
 
+    private suspend fun TripNavigationViewModel.chargedAtPicked() {
+        startTo(ChargeSite(id = "x", name = "Picked", operator = null, position = hamburg, connectors = emptyList()))
+        uiState.await { it.target?.waypoints?.first() == hamburg }
+        standingAt(hamburg)
+        uiState.await { it.atStop != null }
+        continueDrive()
+        uiState.await { it.atStop == null && it.target?.arrivals?.first()?.name == "c" }
+    }
+
+    @Test
+    fun `on from a picked charger with no level from the car, the trip is planned with 80 percent and says so`() = runBlocking {
+        val viewModel = drivingTwoStops()
+
+        viewModel.chargedAtPicked()
+
+        assertEquals(80.0, plannedSoc)
+        assertEquals(TripNavigationEvent.LevelAssumed(80.0), viewModel.event.await { it != null })
+    }
+
+    @Test
+    fun `on from a picked charger the car's level needs no assumption`() = runBlocking {
+        carLevel.value = EnergyState(64.0, SoCSourceKind.CAR_HARDWARE, 0L)
+        val viewModel = drivingTwoStops()
+
+        viewModel.chargedAtPicked()
+
+        // The stored level, which a car that reports keeps current.
+        assertEquals(60.0, plannedSoc)
+        assertNull(viewModel.event.value)
+    }
+
     @Test
     fun `a picked charger's arrival level comes from the level the car measures`() = runBlocking {
         vehicles.setVehicle(VehicleProfile("Testwagen", 77.0, 18.0, setOf(ConnectorType.CCS2)))

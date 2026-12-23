@@ -16,6 +16,7 @@ import kotlinx.coroutines.launch
 import org.julakali.powertrip.shared.ChargeStopsFeature
 import org.julakali.powertrip.shared.domain.ChargeSite
 import org.julakali.powertrip.shared.domain.CommittedTrip
+import org.julakali.powertrip.shared.domain.DEFAULT_ASSUMED_SOC_PERCENT
 import org.julakali.powertrip.shared.domain.Fix
 import org.julakali.powertrip.shared.domain.LatLon
 import org.julakali.powertrip.shared.domain.StopArrival
@@ -68,6 +69,9 @@ data class StopReached(
 sealed interface TripNavigationEvent {
     /** The destination is reached; the trip ended with that. */
     data object Arrived : TripNavigationEvent
+
+    /** The trip went on from a picked charger with a level nobody measured or planned. */
+    data class LevelAssumed(val socPercent: Double) : TripNavigationEvent
 }
 
 data class TripNavigationUiState(
@@ -197,7 +201,9 @@ class TripNavigationViewModel(
         val from = lastFix?.position ?: reached.position
         // A failed re-plan leaves the old plan's remaining stops to drive.
         viewModelScope.launch {
-            val charged = reached.chargeToPercent.takeUnless { feature.currentEnergy.value.reportedByCar }
+            val measured = feature.currentEnergy.value.reportedByCar
+            val charged = (reached.chargeToPercent ?: DEFAULT_ASSUMED_SOC_PERCENT).takeUnless { measured }
+            if (!measured && reached.chargeToPercent == null) events.value = TripNavigationEvent.LevelAssumed(DEFAULT_ASSUMED_SOC_PERCENT)
             replanCommittedTrip(ReplanCommittedTripInteractor.Params(from, charged))
         }
     }
