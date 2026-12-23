@@ -14,8 +14,9 @@
 # Extra arguments go to gradle (`--rerun-tasks`, `--info`).
 #
 # The host's Android SDK is mounted read-only; AGP fetches its own
-# build-tools from Maven anyway. The container gets its own Gradle home and
-# its own project `.gradle/` so it never fights the Mac daemon over locks.
+# build-tools from Maven anyway. The container builds a synced copy of the
+# checkout with its own Gradle home: sharing `build/` with the Mac build made
+# each side throw away the other's output and recompile everything.
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -60,7 +61,27 @@ sdk_dir() {
 SDK="$(sdk_dir)"
 [ -n "$SDK" ] && [ -d "$SDK/platforms" ] || { echo "no Android SDK found (ANDROID_HOME, ~/Library/Android/sdk, local.properties)" >&2; exit 1; }
 
-mkdir -p "$LINUX_HOME/gradle" "$LINUX_HOME/project-dot-gradle"
+# One copy per checkout, so worktrees don't recompile each other's changes.
+CHECKOUTS="$LINUX_HOME/checkouts"
+SLOT="$CHECKOUTS/$(printf %s "$REPO_ROOT" | shasum | cut -c1-12)"
+WORK="$SLOT/work"
+mkdir -p "$LINUX_HOME/gradle" "$WORK"
+echo "$REPO_ROOT" > "$SLOT/origin"
+# Copies of worktrees that have since been removed.
+for origin in "$CHECKOUTS"/*/origin; do
+  [ -d "$(cat "$origin")" ] || rm -rf "$(dirname "$origin")"
+done
+
+# Tracked and untracked files, minus the ignored ones; build/ stays in the copy.
+files="$SLOT/files"
+(cd "$REPO_ROOT" && git ls-files -co --exclude-standard -z) | tr '\0' '\n' \
+  | while IFS= read -r f; do [ -e "$REPO_ROOT/$f" ] && printf '%s\n' "$f"; done | sort > "$files.new"
+if [ -f "$files" ]; then
+  comm -23 "$files" "$files.new" | while IFS= read -r f; do rm -f "$WORK/$f"; done
+fi
+rsync -a --files-from="$files.new" "$REPO_ROOT/" "$WORK/"
+mv "$files.new" "$files"
+
 # Credentials for the api-model artifact come from the developer's
 # gradle.properties; only those lines travel into the container.
 {
@@ -69,15 +90,27 @@ mkdir -p "$LINUX_HOME/gradle" "$LINUX_HOME/project-dot-gradle"
 } > "$LINUX_HOME/gradle/gradle.properties"
 # local.properties carries a Mac sdk.dir and the API keys; the container
 # needs neither, just an sdk.dir that exists inside it.
-echo "sdk.dir=/sdk" > "$LINUX_HOME/local.properties"
+echo "sdk.dir=/sdk" > "$WORK/local.properties"
 
-exec "$ENGINE" run --rm --platform "$PLATFORM" \
+# Gradle's cache locks don't work across containers: one build at a time.
+lock=()
+if command -v flock >/dev/null; then lock=(flock "$LINUX_HOME/gradle.lock")
+elif command -v lockf >/dev/null; then lock=(lockf -k "$LINUX_HOME/gradle.lock"); fi
+status=0
+${lock[@]+"${lock[@]}"} "$ENGINE" run --rm --platform "$PLATFORM" \
   "${USER_ARGS[@]}" \
   -e HOME=/gradle-home -e GRADLE_USER_HOME=/gradle-home -e ANDROID_HOME=/sdk \
-  -v "$REPO_ROOT":/work \
-  -v "$LINUX_HOME/project-dot-gradle":/work/.gradle \
-  -v "$LINUX_HOME/local.properties":/work/local.properties:ro \
+  -v "$WORK":/work \
   -v "$LINUX_HOME/gradle":/gradle-home \
   -v "$SDK":/sdk:ro \
   -w /work "$IMAGE" \
-  ./gradlew --console=plain --no-scan --no-daemon "$TASK" "$@"
+  ./gradlew --console=plain --no-scan --no-daemon "$TASK" "$@" || status=$?
+
+REFERENCE="ui-tests/src/screenshotTestDebug/reference"
+if [ "$TASK" = ":ui-tests:updateDebugScreenshotTest" ] && [ "$status" -eq 0 ]; then
+  rsync -a --delete "$WORK/$REFERENCE/" "$REPO_ROOT/$REFERENCE/"
+fi
+if [ "$status" -ne 0 ]; then
+  echo "report: $WORK/ui-tests/build/reports/screenshotTest/preview/debug/index.html" >&2
+fi
+exit "$status"
