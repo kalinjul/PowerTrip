@@ -174,7 +174,7 @@ class ObserveChargeNowTest {
     }
 
     @Test
-    fun `one of the driver's networks within reach that is full does not keep the others out`() = runBlocking {
+    fun `one of the driver's networks within reach that is full does not keep the others out, and is listed where it lies`() = runBlocking {
         preferences.setNetworks(onlyIonity)
         store.value = listOf(site("full", 300.0, 10.0, liveStatusId = "live-full").of("ionity"), site("shell", 300.0, 12.0).of("shell"))
         statusStore.value = mapOf("live-full" to listOf(ChargePointStatus(ChargePointState.OCCUPIED)))
@@ -182,8 +182,22 @@ class ObserveChargeNowTest {
         observe(ChargeNowObserver.Params(here, along = route))
 
         val result = await { it != null }!!
-        assertEquals(listOf("shell"), result.candidates.map { it.site.id })
-        assertEquals(listOf("full"), result.more.map { it.site.id })
+        assertEquals(listOf("full", "shell"), result.candidates.map { it.site.id })
+        assertEquals(listOf(RelaxedFilter.NETWORKS), result.relaxed)
+    }
+
+    @Test
+    fun `during a drive a full charger keeps its place among the next ones`() = runBlocking {
+        preferences.setNetworks(onlyIonity)
+        store.value = listOf(site("full", 300.0, 10.0, liveStatusId = "live-full").of("ionity"), site("free", 300.0, 20.0).of("ionity"))
+        statusStore.value = mapOf("live-full" to listOf(ChargePointStatus(ChargePointState.OCCUPIED)))
+
+        observe(ChargeNowObserver.Params(here, along = route))
+
+        val result = await { it != null }!!
+        assertEquals(listOf("full", "free"), result.candidates.map { it.site.id })
+        assertEquals(SiteAvailability.Live(free = 0, total = 1), result.candidates.first().availability)
+        assertTrue(result.relaxed.isEmpty())
     }
 
     /** 30 km before the route's end, half of what is left is 15 km: less than the section's share. */

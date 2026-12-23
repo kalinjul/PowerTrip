@@ -81,8 +81,8 @@ object ChargeNowRanker {
     }
 
     /**
-     * During a drive, in the order the route passes them: the driver's networks as far as
-     * [reachKm], the rest of them after. With none of them free that near, every network counts.
+     * During a drive, in the order the route passes them, full ones included: the driver's networks
+     * as far as [reachKm], the rest of them after. With none of them free that near, every network counts.
      */
     fun rankOnRoute(
         sites: List<ChargeSite>,
@@ -95,10 +95,10 @@ object ChargeNowRanker {
         val all = candidates(sites, filters, availability, kmAhead).sortedBy { it.distanceKm }
         val picky = networks.isActive && !filters.slowMode
         val wanted = if (picky) all.filter { networks.allowsSite(it.site) } else all
-        val near = wanted.filter { !it.isFull && (!picky || it.distanceKm <= reachKm) }
-        val widened = picky && near.isEmpty()
+        val near = if (picky) wanted.filter { it.distanceKm <= reachKm } else wanted
+        val widened = picky && near.all { it.isFull }
         val listed = if (widened) all else wanted
-        val hits = (if (widened) all.filter { !it.isFull } else near).take(MAX_RESULTS)
+        val hits = (if (widened) all else near).take(MAX_RESULTS)
         return ChargeNowResult(
             candidates = hits,
             relaxed = if (widened) listOf(RelaxedFilter.NETWORKS) else emptyList(),
