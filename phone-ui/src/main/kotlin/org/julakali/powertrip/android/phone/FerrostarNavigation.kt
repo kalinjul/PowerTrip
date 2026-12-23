@@ -168,7 +168,7 @@ val phoneNavigationModule = module {
     }
     viewModel {
         val locations = get<LocationSource>(NavigationLocation)
-        val speech = AndroidTtsObserver(androidContext())
+        val speech = AndroidTtsObserver(androidContext()).apply { setMuted(true) }
         val core = ferrostarCore(LocationSourceProvider(locations), get(), speech)
         NavigationSessionViewModel(core, NavigationSession(FerrostarEngine(core, get()), locations), speech, locations)
     }
