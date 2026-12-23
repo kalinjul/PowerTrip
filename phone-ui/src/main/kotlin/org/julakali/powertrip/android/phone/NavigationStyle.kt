@@ -190,14 +190,15 @@ fun DriveBar(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.height(IntrinsicSize.Min).padding(start = 20.dp),
         ) {
-            if (next != null && kmToNext != null) {
-                val distance = if (kmToNext < 10) kmToNext.oneDecimal() else kmToNext.roundToInt().toString()
-                val spoken = stringResource(Res.string.plan_result_distance, distance)
+            if (next != null) {
+                val distance = kmToNext?.let { if (it < 10) it.oneDecimal() else it.roundToInt().toString() }
+                val spoken = distance?.let { stringResource(Res.string.plan_result_distance, it) }
+                // Holds its place while guidance works out the km, so the bar doesn't shrink and jump back.
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.padding(end = 12.dp).widthIn(min = 40.dp).clearAndSetSemantics { contentDescription = spoken },
+                    modifier = Modifier.padding(end = 12.dp).widthIn(min = 40.dp).clearAndSetSemantics { spoken?.let { contentDescription = it } },
                 ) {
-                    Text(distance, style = MaterialTheme.typography.titleLarge.tabular, color = MaterialTheme.colorScheme.primary, maxLines = 1)
+                    Text(distance ?: "–", style = MaterialTheme.typography.titleLarge.tabular, color = MaterialTheme.colorScheme.primary, maxLines = 1)
                     Text(stringResource(Res.string.garage_range_unit), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
