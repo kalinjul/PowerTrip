@@ -4,6 +4,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsEnabled
@@ -113,6 +114,15 @@ class DrivingOverlayTest {
         compose.onNodeWithText("Barsbüttel").assertIsDisplayed()
         compose.onNodeWithText("10:47").assertIsDisplayed()
         compose.onNodeWithText("39%").assertIsDisplayed()
+    }
+
+    @Test
+    fun `the stop's name stays put while guidance still works out the km`() {
+        var kmToNext by mutableStateOf<Double?>(47.3)
+        compose.setThemedContent { DriveBar(nextStop, arrivalTime = "10:47", onShowStops = {}, onEnd = {}, kmToNext = kmToNext) }
+        val withKm = compose.onNodeWithText("EnBW", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        kmToNext = null
+        assertEquals(withKm, compose.onNodeWithText("EnBW", useUnmergedTree = true).getUnclippedBoundsInRoot())
     }
 
     @Test
